@@ -1,0 +1,51 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+venv/
+.env
+*.egg-info/
+.pytest_cache/
+*.log
+
+# Test outputs
+*.json
+!python-backend/.env.example
+
+# Flutter / Dart
+calorie_tracker_flutter/build/
+calorie_tracker_flutter/.dart_tool/
+calorie_tracker_flutter/.flutter-plugins
+calorie_tracker_flutter/.flutter-plugins-dependencies
+calorie_tracker_flutter/*.iml
+
+# Android
+calorie_tracker_flutter/android/.gradle/
+calorie_tracker_flutter/android/.kotlin/
+calorie_tracker_flutter/android/local.properties
+calorie_tracker_flutter/android/key.properties
+*.jks
+*.keystore
+
+# iOS / macOS
+calorie_tracker_flutter/ios/Pods/
+calorie_tracker_flutter/ios/.symlinks/
+calorie_tracker_flutter/macos/Pods/
+*.xcworkspace
+Podfile.lock
+
+# IDEs
+.idea/
+.vscode/settings.json
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Node
+node_modules/
+npm-debug.log
+
+# Misc
+*.tmp
+*.bak
