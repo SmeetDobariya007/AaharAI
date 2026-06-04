@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 import '../services/api_service.dart';
+import '../services/language_provider.dart';
 import '../models/food_item.dart';
 
 class AddFoodScreen extends StatefulWidget {
@@ -124,8 +125,8 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
       debugPrint('Error submitting form: $e');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Failed to add food'),
+          SnackBar(
+            content: Text(context.read<LanguageProvider>().tr('failed_add_food')),
             backgroundColor: Colors.red,
           ),
         );
@@ -137,13 +138,14 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final lang = context.watch<LanguageProvider>();
     return Scaffold(
       backgroundColor: const Color(0xFF0A0A0A),
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        title: const Text(
-          '➕ Add New Food',
+        title: Text(
+          lang.tr('add_new_food'),
           style: TextStyle(
             color: Colors.white,
             fontWeight: FontWeight.bold,
@@ -169,9 +171,9 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      '📝 Basic Information',
-                      style: TextStyle(
+                    Text(
+                      lang.tr('basic_info'),
+                      style: const TextStyle(
                         color: Colors.white,
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
@@ -180,15 +182,15 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
                     const SizedBox(height: 20),
                     _buildTextField(
                       controller: _displayNameController,
-                      label: 'Food Name',
-                      hint: 'e.g., Grilled Chicken Breast',
+                      label: lang.tr('food_name'),
+                      hint: lang.tr('food_name_hint'),
                       required: true,
                     ),
                     const SizedBox(height: 15),
                     _buildTextField(
                       controller: _servingSizeController,
-                      label: 'Serving Size',
-                      hint: 'e.g., 100g, 1 cup, 1 piece',
+                      label: lang.tr('serving_size'),
+                      hint: lang.tr('serving_size_hint'),
                     ),
                   ],
                 ),
@@ -207,9 +209,9 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      '📁 Category',
-                      style: TextStyle(
+                    Text(
+                      lang.tr('category'),
+                      style: const TextStyle(
                         color: Colors.white,
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
@@ -221,8 +223,10 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
                       runSpacing: 10,
                       children: _categories.map((cat) {
                         final isSelected = _selectedCategory == cat['id'];
+                        final catId = cat['id'] as String;
+                        final translationKey = 'cat_$catId';
                         return GestureDetector(
-                          onTap: () => setState(() => _selectedCategory = cat['id']),
+                          onTap: () => setState(() => _selectedCategory = catId),
                           child: AnimatedContainer(
                             duration: const Duration(milliseconds: 200),
                             padding: const EdgeInsets.symmetric(
@@ -250,7 +254,7 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
                                 ),
                                 const SizedBox(width: 6),
                                 Text(
-                                  cat['name'],
+                                  lang.tr(translationKey),
                                   style: TextStyle(
                                     color: isSelected ? Colors.white : Colors.grey,
                                     fontWeight: isSelected
@@ -282,9 +286,9 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      '📊 Nutrition Facts',
-                      style: TextStyle(
+                    Text(
+                      lang.tr('nutrition_facts'),
+                      style: const TextStyle(
                         color: Colors.white,
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
@@ -292,7 +296,7 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Per serving (optional)',
+                      lang.tr('per_serving'),
                       style: TextStyle(color: Colors.grey[500], fontSize: 14),
                     ),
                     const SizedBox(height: 20),
@@ -302,7 +306,7 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
                           child: _buildNutritionField(
                             controller: _caloriesController,
                             emoji: '🔥',
-                            label: 'Calories',
+                            label: lang.tr('calories'),
                             unit: 'kcal',
                             color: Colors.orange,
                           ),
@@ -312,7 +316,7 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
                           child: _buildNutritionField(
                             controller: _proteinController,
                             emoji: '💪',
-                            label: 'Protein',
+                            label: lang.tr('protein'),
                             unit: 'g',
                             color: Colors.blue,
                           ),
@@ -326,7 +330,7 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
                           child: _buildNutritionField(
                             controller: _carbsController,
                             emoji: '🍞',
-                            label: 'Carbs',
+                            label: lang.tr('carbs'),
                             unit: 'g',
                             color: Colors.amber,
                           ),
@@ -336,7 +340,7 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
                           child: _buildNutritionField(
                             controller: _fatController,
                             emoji: '🧈',
-                            label: 'Fat',
+                            label: lang.tr('fat'),
                             unit: 'g',
                             color: Colors.purple,
                           ),
@@ -350,7 +354,7 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
                           child: _buildNutritionField(
                             controller: _fiberController,
                             emoji: '🌾',
-                            label: 'Fiber',
+                            label: lang.tr('fiber'),
                             unit: 'g',
                             color: Colors.green,
                           ),
@@ -360,7 +364,7 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
                           child: _buildNutritionField(
                             controller: _sugarController,
                             emoji: '🍬',
-                            label: 'Sugar',
+                            label: lang.tr('sugar'),
                             unit: 'g',
                             color: Colors.pink,
                           ),
@@ -396,9 +400,9 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
                             strokeWidth: 2,
                           ),
                         )
-                      : const Text(
-                          '✅ Add Food',
-                          style: TextStyle(
+                      : Text(
+                          lang.tr('add_food'),
+                          style: const TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
                           ),
@@ -468,7 +472,7 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
           validator: required
               ? (value) {
                   if (value == null || value.isEmpty) {
-                    return 'This field is required';
+                    return context.read<LanguageProvider>().tr('field_required');
                   }
                   return null;
                 }

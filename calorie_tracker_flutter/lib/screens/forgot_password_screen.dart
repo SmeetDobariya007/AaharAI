@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 import '../services/api_service.dart';
+import '../services/language_provider.dart';
 
 enum _Step { email, otp, newPassword }
 
@@ -38,7 +39,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   Future<void> _requestOtp() async {
     final email = _emailController.text.trim();
     if (email.isEmpty) {
-      setState(() => _errorMessage = 'Please enter your email');
+      setState(() => _errorMessage = context.read<LanguageProvider>().tr('enter_email'));
       return;
     }
     setState(() { _isLoading = true; _errorMessage = null; });
@@ -55,7 +56,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   Future<void> _verifyOtp() async {
     final otp = _otpController.text.trim();
     if (otp.length != 6) {
-      setState(() => _errorMessage = 'Enter the 6-digit code');
+      setState(() => _errorMessage = context.read<LanguageProvider>().tr('enter_6_digit'));
       return;
     }
     setState(() { _isLoading = true; _errorMessage = null; });
@@ -76,15 +77,15 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     final password = _passwordController.text;
     final confirm = _confirmController.text;
     if (password.isEmpty || confirm.isEmpty) {
-      setState(() => _errorMessage = 'Please fill in both fields');
+      setState(() => _errorMessage = context.read<LanguageProvider>().tr('fill_both_fields'));
       return;
     }
     if (password != confirm) {
-      setState(() => _errorMessage = 'Passwords do not match');
+      setState(() => _errorMessage = context.read<LanguageProvider>().tr('passwords_no_match'));
       return;
     }
     if (password.length < 6) {
-      setState(() => _errorMessage = 'Password must be at least 6 characters');
+      setState(() => _errorMessage = context.read<LanguageProvider>().tr('password_min_6'));
       return;
     }
     setState(() { _isLoading = true; _errorMessage = null; });
@@ -92,9 +93,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       await context.read<ApiService>().resetPassword(_resetToken!, password);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Password updated! Please sign in.'),
-            backgroundColor: Color(0xFF4CAF50),
+          SnackBar(
+            content: Text(context.read<LanguageProvider>().tr('password_updated')),
+            backgroundColor: const Color(0xFF4CAF50),
           ),
         );
         Navigator.of(context).pop();
@@ -108,6 +109,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
+    context.watch<LanguageProvider>();
     return Scaffold(
       body: Container(
         decoration: const BoxDecoration(
@@ -150,11 +152,12 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   }
 
   Widget _buildHeader() {
-    final titles = ['Reset Password', 'Enter OTP', 'New Password'];
+    final lang = context.read<LanguageProvider>();
+    final titles = [lang.tr('reset_password'), lang.tr('enter_otp'), lang.tr('new_password')];
     final subtitles = [
-      "We'll send a code to your email",
-      'Check your inbox for the 6-digit code',
-      'Choose a new secure password',
+      lang.tr('send_to_email'),
+      lang.tr('check_inbox'),
+      lang.tr('choose_new_password'),
     ];
     final index = _Step.values.indexOf(_step);
 
@@ -269,77 +272,86 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     ).animate().fadeIn(duration: 400.ms).slideY(begin: 0.1);
   }
 
-  List<Widget> _buildEmailStep() => [
-    _buildTextField(
-      controller: _emailController,
-      label: 'Email address',
-      icon: Icons.email_outlined,
-      keyboardType: TextInputType.emailAddress,
-    ),
-    const SizedBox(height: 28),
-    _buildActionButton(label: 'Send OTP', onTap: _requestOtp),
-  ];
+  List<Widget> _buildEmailStep() {
+    final lang = context.read<LanguageProvider>();
+    return [
+      _buildTextField(
+        controller: _emailController,
+        label: lang.tr('email_address'),
+        icon: Icons.email_outlined,
+        keyboardType: TextInputType.emailAddress,
+      ),
+      const SizedBox(height: 28),
+      _buildActionButton(label: lang.tr('send_otp'), onTap: _requestOtp),
+    ];
+  }
 
-  List<Widget> _buildOtpStep() => [
-    Text(
-      'Sent to ${_emailController.text.trim()}',
-      style: TextStyle(color: Colors.white.withOpacity(0.5), fontSize: 13),
-      textAlign: TextAlign.center,
-    ),
-    const SizedBox(height: 20),
-    _buildTextField(
-      controller: _otpController,
-      label: '6-digit code',
-      icon: Icons.pin_outlined,
-      keyboardType: TextInputType.number,
-      maxLength: 6,
-    ),
-    const SizedBox(height: 12),
-    GestureDetector(
-      onTap: _isLoading ? null : _requestOtp,
-      child: Text(
-        'Resend code',
-        style: TextStyle(color: const Color(0xFF4CAF50).withOpacity(0.8), fontSize: 13),
+  List<Widget> _buildOtpStep() {
+    final lang = context.read<LanguageProvider>();
+    return [
+      Text(
+        'Sent to ${_emailController.text.trim()}',
+        style: TextStyle(color: Colors.white.withOpacity(0.5), fontSize: 13),
         textAlign: TextAlign.center,
       ),
-    ),
-    const SizedBox(height: 24),
-    _buildActionButton(label: 'Verify Code', onTap: _verifyOtp),
-  ];
+      const SizedBox(height: 20),
+      _buildTextField(
+        controller: _otpController,
+        label: lang.tr('six_digit_code'),
+        icon: Icons.pin_outlined,
+        keyboardType: TextInputType.number,
+        maxLength: 6,
+      ),
+      const SizedBox(height: 12),
+      GestureDetector(
+        onTap: _isLoading ? null : _requestOtp,
+        child: Text(
+          lang.tr('resend_code'),
+          style: TextStyle(color: const Color(0xFF4CAF50).withOpacity(0.8), fontSize: 13),
+          textAlign: TextAlign.center,
+        ),
+      ),
+      const SizedBox(height: 24),
+      _buildActionButton(label: lang.tr('verify_code'), onTap: _verifyOtp),
+    ];
+  }
 
-  List<Widget> _buildNewPasswordStep() => [
-    _buildTextField(
-      controller: _passwordController,
-      label: 'New password',
-      icon: Icons.lock_outline,
-      obscure: _obscurePassword,
-      suffix: IconButton(
-        icon: Icon(
-          _obscurePassword ? Icons.visibility_off : Icons.visibility,
-          color: Colors.white38,
-          size: 20,
+  List<Widget> _buildNewPasswordStep() {
+    final lang = context.read<LanguageProvider>();
+    return [
+      _buildTextField(
+        controller: _passwordController,
+        label: lang.tr('new_password_label'),
+        icon: Icons.lock_outline,
+        obscure: _obscurePassword,
+        suffix: IconButton(
+          icon: Icon(
+            _obscurePassword ? Icons.visibility_off : Icons.visibility,
+            color: Colors.white38,
+            size: 20,
+          ),
+          onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
         ),
-        onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
       ),
-    ),
-    const SizedBox(height: 16),
-    _buildTextField(
-      controller: _confirmController,
-      label: 'Confirm password',
-      icon: Icons.lock_outline,
-      obscure: _obscureConfirm,
-      suffix: IconButton(
-        icon: Icon(
-          _obscureConfirm ? Icons.visibility_off : Icons.visibility,
-          color: Colors.white38,
-          size: 20,
+      const SizedBox(height: 16),
+      _buildTextField(
+        controller: _confirmController,
+        label: lang.tr('confirm_password'),
+        icon: Icons.lock_outline,
+        obscure: _obscureConfirm,
+        suffix: IconButton(
+          icon: Icon(
+            _obscureConfirm ? Icons.visibility_off : Icons.visibility,
+            color: Colors.white38,
+            size: 20,
+          ),
+          onPressed: () => setState(() => _obscureConfirm = !_obscureConfirm),
         ),
-        onPressed: () => setState(() => _obscureConfirm = !_obscureConfirm),
       ),
-    ),
-    const SizedBox(height: 28),
-    _buildActionButton(label: 'Update Password', onTap: _resetPassword),
-  ];
+      const SizedBox(height: 28),
+      _buildActionButton(label: lang.tr('update_password'), onTap: _resetPassword),
+    ];
+  }
 
   Widget _buildTextField({
     required TextEditingController controller,

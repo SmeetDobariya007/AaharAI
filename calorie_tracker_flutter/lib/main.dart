@@ -7,12 +7,16 @@ import 'screens/camera_screen.dart';
 import 'screens/profile_screen.dart';
 import 'screens/login_screen.dart';
 import 'services/api_service.dart';
+import 'services/language_provider.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(
-    ChangeNotifierProvider(
-      create: (_) => ApiService(),
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => ApiService()),
+        ChangeNotifierProvider(create: (_) => LanguageProvider()),
+      ],
       child: const CalorieTrackerApp(),
     ),
   );
@@ -94,13 +98,14 @@ class _MainNavigatorState extends State<MainNavigator> {
   
   final List<Widget> _screens = [
     const DailyLogScreen(),
-    const _PlaceholderScreen(icon: Icons.bar_chart_rounded, title: 'Progress', subtitle: 'Charts & trends coming soon'),
+    const _PlaceholderScreen(icon: Icons.bar_chart_rounded, titleKey: 'progress', subtitleKey: 'progress_subtitle'),
     const FoodListScreen(),
     const ProfileScreen(),
   ];
 
   @override
   Widget build(BuildContext context) {
+    final lang = context.watch<LanguageProvider>();
     return Scaffold(
       body: IndexedStack(
         index: _currentIndex,
@@ -154,9 +159,9 @@ class _MainNavigatorState extends State<MainNavigator> {
           unselectedFontSize: 10,
           showUnselectedLabels: true,
           items: [
-            const BottomNavigationBarItem(icon: Icon(Icons.home_rounded), label: 'Home'),
-            const BottomNavigationBarItem(icon: Icon(Icons.bar_chart_rounded), label: 'Progress'),
-            const BottomNavigationBarItem(icon: Icon(Icons.restaurant_menu), label: 'Foods'),
+            BottomNavigationBarItem(icon: const Icon(Icons.home_rounded), label: lang.tr('home')),
+            BottomNavigationBarItem(icon: const Icon(Icons.bar_chart_rounded), label: lang.tr('progress')),
+            BottomNavigationBarItem(icon: const Icon(Icons.restaurant_menu), label: lang.tr('foods')),
             BottomNavigationBarItem(
               icon: Consumer<ApiService>(
                 builder: (_, api, child) {
@@ -177,7 +182,7 @@ class _MainNavigatorState extends State<MainNavigator> {
                   );
                 },
               ),
-              label: 'Profile',
+              label: lang.tr('profile'),
             ),
           ],
         ),
@@ -189,13 +194,14 @@ class _MainNavigatorState extends State<MainNavigator> {
 /// Placeholder screen for tabs not yet implemented
 class _PlaceholderScreen extends StatelessWidget {
   final IconData icon;
-  final String title;
-  final String subtitle;
+  final String titleKey;
+  final String subtitleKey;
 
-  const _PlaceholderScreen({required this.icon, required this.title, required this.subtitle});
+  const _PlaceholderScreen({required this.icon, required this.titleKey, required this.subtitleKey});
 
   @override
   Widget build(BuildContext context) {
+    final lang = context.watch<LanguageProvider>();
     return Scaffold(
       backgroundColor: const Color(0xFF0D0D0D),
       body: Center(
@@ -204,9 +210,9 @@ class _PlaceholderScreen extends StatelessWidget {
           children: [
             Icon(icon, color: Colors.white.withOpacity(0.15), size: 64),
             const SizedBox(height: 16),
-            Text(title, style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w700)),
+            Text(lang.tr(titleKey), style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
-            Text(subtitle, style: TextStyle(color: Colors.white.withOpacity(0.35), fontSize: 14)),
+            Text(lang.tr(subtitleKey), style: TextStyle(color: Colors.white.withOpacity(0.35), fontSize: 14)),
           ],
         ),
       ),

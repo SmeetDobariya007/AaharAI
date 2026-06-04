@@ -4,6 +4,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../services/api_service.dart';
+import '../services/language_provider.dart';
 import '../models/daily_log.dart';
 
 class DailyLogScreen extends StatefulWidget {
@@ -49,6 +50,7 @@ class _DailyLogScreenState extends State<DailyLogScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final lang = context.watch<LanguageProvider>();
     return Scaffold(
       backgroundColor: const Color(0xFF0D0D0D),
       body: SafeArea(
@@ -60,15 +62,15 @@ class _DailyLogScreenState extends State<DailyLogScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _buildHeader(),
+                _buildHeader(lang),
                 const SizedBox(height: 12),
                 _buildWeekSelector(),
                 const SizedBox(height: 20),
-                _buildDashboardCards(),
+                _buildDashboardCards(lang),
                 const SizedBox(height: 8),
                 _buildPageIndicator(),
                 const SizedBox(height: 24),
-                _buildRecentlyAddedFoods(),
+                _buildRecentlyAddedFoods(lang),
                 const SizedBox(height: 100), // Bottom spacing for nav
               ],
             ),
@@ -81,7 +83,7 @@ class _DailyLogScreenState extends State<DailyLogScreen> {
   // ============================
   // HEADER: Logo + Streak
   // ============================
-  Widget _buildHeader() {
+  Widget _buildHeader(LanguageProvider lang) {
     final api = context.watch<ApiService>();
     final streak = api.userProfile?['current_streak'] ?? 0;
 
@@ -91,9 +93,9 @@ class _DailyLogScreenState extends State<DailyLogScreen> {
         children: [
           const Text('🍎', style: TextStyle(fontSize: 26)),
           const SizedBox(width: 8),
-          const Text(
-            'Aahar AI',
-            style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: Colors.white),
+          Text(
+            lang.tr('aahar_ai'),
+            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: Colors.white),
           ),
           const Spacer(),
           Container(
@@ -194,15 +196,15 @@ class _DailyLogScreenState extends State<DailyLogScreen> {
   // ============================
   // SWIPEABLE DASHBOARD CARDS
   // ============================
-  Widget _buildDashboardCards() {
+  Widget _buildDashboardCards(LanguageProvider lang) {
     return SizedBox(
       height: 290,
       child: PageView(
         controller: _pageController,
         onPageChanged: (i) => setState(() => _currentPage = i),
         children: [
-          _buildCaloriesMacroPage(),
-          _buildHealthScorePage(),
+          _buildCaloriesMacroPage(lang),
+          _buildHealthScorePage(lang),
         ],
       ),
     );
@@ -227,7 +229,7 @@ class _DailyLogScreenState extends State<DailyLogScreen> {
   }
 
   // ---- Page 1: Calories + Macros ----
-  Widget _buildCaloriesMacroPage() {
+  Widget _buildCaloriesMacroPage(LanguageProvider lang) {
     final api = context.watch<ApiService>();
     final profile = api.userProfile;
     final calGoal = (profile?['daily_calorie_goal'] ?? 2000).toDouble();
@@ -268,7 +270,7 @@ class _DailyLogScreenState extends State<DailyLogScreen> {
                       Row(
                         children: [
                           Text(
-                            'Calories left',
+                            lang.tr('calories_left'),
                             style: TextStyle(fontSize: 14, color: Colors.white.withOpacity(0.5)),
                           ),
                           const SizedBox(width: 8),
@@ -317,13 +319,13 @@ class _DailyLogScreenState extends State<DailyLogScreen> {
           // Macro cards row (bottom)
           Row(
             children: [
-              _buildMacroCard('${protLeft.toInt()}g', 'Protein left', '🥩',
+              _buildMacroCard('${protLeft.toInt()}g', lang.tr('protein_left'), '🥩',
                   totalProtein / protGoal, Colors.redAccent),
               const SizedBox(width: 10),
-              _buildMacroCard('${carbLeft.toInt()}g', 'Carbs left', '🌾',
+              _buildMacroCard('${carbLeft.toInt()}g', lang.tr('carbs_left'), '🌾',
                   totalCarbs / carbGoal, Colors.amber),
               const SizedBox(width: 10),
-              _buildMacroCard('${fatLeft.toInt()}g', 'Fats left', '🫒',
+              _buildMacroCard('${fatLeft.toInt()}g', lang.tr('fats_left'), '🫒',
                   totalFat / fatGoal, Colors.lightBlue),
             ],
           ).animate().fadeIn(delay: 250.ms, duration: 400.ms),
@@ -364,7 +366,7 @@ class _DailyLogScreenState extends State<DailyLogScreen> {
   }
 
   // ---- Page 2: Health Score ----
-  Widget _buildHealthScorePage() {
+  Widget _buildHealthScorePage(LanguageProvider lang) {
     final api = context.watch<ApiService>();
     final profile = api.userProfile;
     final calGoal = (profile?['daily_calorie_goal'] ?? 2000).toDouble();
@@ -383,13 +385,13 @@ class _DailyLogScreenState extends State<DailyLogScreen> {
 
     String insight;
     if (totalCalories == 0) {
-      insight = "Start logging your meals to see your health score improve!";
+      insight = lang.tr('insight_start');
     } else if (score >= 8) {
-      insight = "Great job! You're hitting your nutrition targets. Keep it up! 💪";
+      insight = lang.tr('insight_great');
     } else if (score >= 5) {
-      insight = "Good progress! Try to balance protein and carbs more evenly.";
+      insight = lang.tr('insight_good');
     } else {
-      insight = "Carbs and fat are on track. You're low in calories and protein, which can slow weight loss and impact muscle retention.";
+      insight = lang.tr('insight_low');
     }
 
     return Padding(
@@ -408,7 +410,7 @@ class _DailyLogScreenState extends State<DailyLogScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text('Health score', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Colors.white)),
+                Text(lang.tr('health_score'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Colors.white)),
                 Text('$score/10', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Colors.white)),
               ],
             ),
@@ -439,7 +441,7 @@ class _DailyLogScreenState extends State<DailyLogScreen> {
   // ============================
   // RECENTLY ADDED FOODS
   // ============================
-  Widget _buildRecentlyAddedFoods() {
+  Widget _buildRecentlyAddedFoods(LanguageProvider lang) {
     final api = context.watch<ApiService>();
     final pending = api.pendingAnalyses;
 
@@ -449,25 +451,25 @@ class _DailyLogScreenState extends State<DailyLogScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Recently added foods',
+            lang.tr('recently_added'),
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Colors.white.withOpacity(0.85)),
           ),
           const SizedBox(height: 14),
 
           // Pending analyses
-          ...pending.map((p) => _buildPendingCard(p)),
+          ...pending.map((p) => _buildPendingCard(p, lang)),
 
           // Logged entries for today
           if (_logEntries.isNotEmpty)
             ..._logEntries.map((entry) => _buildLoggedFoodCard(entry))
           else if (pending.isEmpty)
-            _buildEmptyState(),
+            _buildEmptyState(lang),
         ],
       ),
     ).animate().fadeIn(delay: 350.ms, duration: 400.ms);
   }
 
-  Widget _buildPendingCard(PendingAnalysis p) {
+  Widget _buildPendingCard(PendingAnalysis p, LanguageProvider lang) {
     final isAnalyzing = p.status == 'analyzing';
     final isDone = p.status == 'done';
     final isError = p.status == 'error';
@@ -516,8 +518,8 @@ class _DailyLogScreenState extends State<DailyLogScreen> {
                   isDone
                       ? (p.result?['food_name'] ?? 'Food')
                       : isError
-                          ? 'Analysis failed'
-                          : 'Analyzing...',
+                          ? lang.tr('analysis_failed')
+                          : lang.tr('analyzing'),
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
@@ -551,7 +553,7 @@ class _DailyLogScreenState extends State<DailyLogScreen> {
                     ],
                   )
                 else if (isError)
-                  Text('Tap to retry', style: TextStyle(fontSize: 12, color: Colors.white.withOpacity(0.3))),
+                  Text(lang.tr('tap_to_retry'), style: TextStyle(fontSize: 12, color: Colors.white.withOpacity(0.3))),
               ],
             ),
           ),
@@ -680,7 +682,7 @@ class _DailyLogScreenState extends State<DailyLogScreen> {
     }
   }
 
-  Widget _buildEmptyState() {
+  Widget _buildEmptyState(LanguageProvider lang) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(32),
@@ -694,7 +696,7 @@ class _DailyLogScreenState extends State<DailyLogScreen> {
           Icon(Icons.restaurant_outlined, color: Colors.white.withOpacity(0.15), size: 48),
           const SizedBox(height: 12),
           Text(
-            'Tap + to add your first meal of the day',
+            lang.tr('add_first_meal'),
             textAlign: TextAlign.center,
             style: TextStyle(color: Colors.white.withOpacity(0.35), fontSize: 14),
           ),

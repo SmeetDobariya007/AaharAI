@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 import '../services/api_service.dart';
+import '../services/language_provider.dart';
 import '../models/food_item.dart';
 import 'food_details_screen.dart';
 import 'add_food_screen.dart';
@@ -83,6 +84,7 @@ class _FoodListScreenState extends State<FoodListScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final lang = context.watch<LanguageProvider>();
     return Scaffold(
       backgroundColor: const Color(0xFF0A0A0A),
       body: SafeArea(
@@ -94,9 +96,9 @@ class _FoodListScreenState extends State<FoodListScreen> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text(
-                    '🍽️ Food Database',
-                    style: TextStyle(
+                  Text(
+                    lang.tr('food_database'),
+                    style: const TextStyle(
                       color: Colors.white,
                       fontSize: 28,
                       fontWeight: FontWeight.bold,
@@ -138,7 +140,7 @@ class _FoodListScreenState extends State<FoodListScreen> {
                   onChanged: _filterFoodItems,
                   style: const TextStyle(color: Colors.white),
                   decoration: InputDecoration(
-                    hintText: 'Search foods...',
+                    hintText: lang.tr('search_foods'),
                     hintStyle: TextStyle(color: Colors.grey[600]),
                     prefixIcon: const Icon(Icons.search, color: Colors.grey),
                     suffixIcon: _searchQuery.isNotEmpty
@@ -191,14 +193,14 @@ class _FoodListScreenState extends State<FoodListScreen> {
                       ),
                     ],
                   ),
-                  child: const Row(
+                  child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text('📸', style: TextStyle(fontSize: 24)),
-                      SizedBox(width: 12),
+                      const Text('📸', style: TextStyle(fontSize: 24)),
+                      const SizedBox(width: 12),
                       Text(
-                        'Scan Food with AI',
-                        style: TextStyle(
+                        lang.tr('scan_food_ai'),
+                        style: const TextStyle(
                           color: Colors.white,
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
@@ -227,17 +229,17 @@ class _FoodListScreenState extends State<FoodListScreen> {
                               const SizedBox(height: 20),
                               Text(
                                 _searchQuery.isNotEmpty
-                                    ? 'No foods found for "$_searchQuery"'
-                                    : 'No foods in database',
+                                    ? '${lang.tr('no_foods_found')} "$_searchQuery"'
+                                    : lang.tr('no_foods_db'),
                                 style: const TextStyle(
                                   color: Colors.grey,
                                   fontSize: 18,
                                 ),
                               ),
                               const SizedBox(height: 10),
-                              const Text(
-                                'Try scanning a food or adding manually',
-                                style: TextStyle(color: Colors.grey, fontSize: 14),
+                              Text(
+                                lang.tr('try_scanning'),
+                                style: const TextStyle(color: Colors.grey, fontSize: 14),
                               ),
                             ],
                           ),

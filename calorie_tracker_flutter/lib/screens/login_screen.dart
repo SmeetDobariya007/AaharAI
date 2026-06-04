@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 import '../services/api_service.dart';
+import '../services/language_provider.dart';
 import 'register_screen.dart';
 import 'forgot_password_screen.dart';
 
@@ -28,11 +29,12 @@ class _LoginScreenState extends State<LoginScreen>
   }
 
   Future<void> _login() async {
+    final lang = context.read<LanguageProvider>();
     final email = _emailController.text.trim();
     final password = _passwordController.text;
 
     if (email.isEmpty || password.isEmpty) {
-      setState(() => _errorMessage = 'Please fill in all fields');
+      setState(() => _errorMessage = lang.tr('fill_all_fields'));
       return;
     }
 
@@ -54,6 +56,7 @@ class _LoginScreenState extends State<LoginScreen>
 
   @override
   Widget build(BuildContext context) {
+    final lang = context.watch<LanguageProvider>();
     return Scaffold(
       body: Container(
         decoration: const BoxDecoration(
@@ -68,32 +71,78 @@ class _LoginScreenState extends State<LoginScreen>
           ),
         ),
         child: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 32),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  // Logo & Title
-                  _buildLogo(),
-                  const SizedBox(height: 48),
-
-                  // Glass Card
-                  _buildLoginCard(),
-                  const SizedBox(height: 24),
-
-                  // Register Link
-                  _buildRegisterLink(),
-                ],
+          child: Stack(
+            children: [
+              // Language toggle - top right
+              Positioned(
+                top: 8,
+                right: 16,
+                child: _buildLanguageToggle(lang),
               ),
-            ),
+              // Main content
+              Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(horizontal: 32),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      // Logo & Title
+                      _buildLogo(lang),
+                      const SizedBox(height: 48),
+
+                      // Glass Card
+                      _buildLoginCard(lang),
+                      const SizedBox(height: 24),
+
+                      // Register Link
+                      _buildRegisterLink(lang),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),
     );
   }
 
-  Widget _buildLogo() {
+  Widget _buildLanguageToggle(LanguageProvider lang) {
+    return GestureDetector(
+      onTap: () => lang.toggle(),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(20),
+          color: Colors.white.withOpacity(0.08),
+          border: Border.all(color: Colors.white.withOpacity(0.15)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.language, color: Color(0xFF4CAF50), size: 18),
+            const SizedBox(width: 6),
+            Text(
+              lang.isGujarati ? 'ગુજ' : 'ENG',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(width: 4),
+            Icon(
+              Icons.swap_horiz,
+              color: Colors.white.withOpacity(0.5),
+              size: 16,
+            ),
+          ],
+        ),
+      ),
+    ).animate().fadeIn(duration: 400.ms);
+  }
+
+  Widget _buildLogo(LanguageProvider lang) {
     return Column(
       children: [
         // Animated icon
@@ -125,7 +174,7 @@ class _LoginScreenState extends State<LoginScreen>
             .shimmer(duration: 1500.ms, color: Colors.white24),
         const SizedBox(height: 20),
         Text(
-          'AaharAI',
+          lang.tr('app_name'),
           style: TextStyle(
             fontSize: 42,
             fontWeight: FontWeight.w800,
@@ -138,7 +187,7 @@ class _LoginScreenState extends State<LoginScreen>
         ).animate().fadeIn(duration: 600.ms).slideY(begin: -0.3),
         const SizedBox(height: 8),
         Text(
-          'AI-Powered Nutrition Tracker',
+          lang.tr('app_subtitle'),
           style: TextStyle(
             fontSize: 14,
             color: Colors.white.withOpacity(0.5),
@@ -149,7 +198,7 @@ class _LoginScreenState extends State<LoginScreen>
     );
   }
 
-  Widget _buildLoginCard() {
+  Widget _buildLoginCard(LanguageProvider lang) {
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24),
@@ -174,9 +223,9 @@ class _LoginScreenState extends State<LoginScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            'Welcome Back',
-            style: TextStyle(
+          Text(
+            lang.tr('welcome_back'),
+            style: const TextStyle(
               fontSize: 24,
               fontWeight: FontWeight.w700,
               color: Colors.white,
@@ -184,7 +233,7 @@ class _LoginScreenState extends State<LoginScreen>
           ),
           const SizedBox(height: 6),
           Text(
-            'Sign in to continue tracking',
+            lang.tr('sign_in_subtitle'),
             style: TextStyle(
               fontSize: 14,
               color: Colors.white.withOpacity(0.5),
@@ -219,7 +268,7 @@ class _LoginScreenState extends State<LoginScreen>
           // Email
           _buildTextField(
             controller: _emailController,
-            label: 'Email',
+            label: lang.tr('email'),
             icon: Icons.email_outlined,
             keyboardType: TextInputType.emailAddress,
           ),
@@ -228,7 +277,7 @@ class _LoginScreenState extends State<LoginScreen>
           // Password
           _buildTextField(
             controller: _passwordController,
-            label: 'Password',
+            label: lang.tr('password'),
             icon: Icons.lock_outline,
             obscure: _obscurePassword,
             suffix: IconButton(
@@ -258,7 +307,7 @@ class _LoginScreenState extends State<LoginScreen>
                 );
               },
               child: Text(
-                'Forgot Password?',
+                lang.tr('forgot_password'),
                 style: TextStyle(
                   color: const Color(0xFF4CAF50).withOpacity(0.85),
                   fontSize: 13,
@@ -270,7 +319,7 @@ class _LoginScreenState extends State<LoginScreen>
           const SizedBox(height: 20),
 
           // Login Button
-          _buildLoginButton(),
+          _buildLoginButton(lang),
         ],
       ),
     ).animate().fadeIn(delay: 200.ms, duration: 600.ms).slideY(begin: 0.2);
@@ -313,7 +362,7 @@ class _LoginScreenState extends State<LoginScreen>
     );
   }
 
-  Widget _buildLoginButton() {
+  Widget _buildLoginButton(LanguageProvider lang) {
     return GestureDetector(
       onTap: _isLoading ? null : _login,
       child: AnimatedContainer(
@@ -351,14 +400,14 @@ class _LoginScreenState extends State<LoginScreen>
                     strokeWidth: 2.5,
                   ),
                 )
-              : const Row(
+              : Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(Icons.login_rounded, color: Colors.white, size: 20),
-                    SizedBox(width: 10),
+                    const Icon(Icons.login_rounded, color: Colors.white, size: 20),
+                    const SizedBox(width: 10),
                     Text(
-                      'Sign In',
-                      style: TextStyle(
+                      lang.tr('sign_in'),
+                      style: const TextStyle(
                         color: Colors.white,
                         fontSize: 17,
                         fontWeight: FontWeight.w700,
@@ -372,12 +421,12 @@ class _LoginScreenState extends State<LoginScreen>
     );
   }
 
-  Widget _buildRegisterLink() {
+  Widget _buildRegisterLink(LanguageProvider lang) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         Text(
-          "Don't have an account? ",
+          lang.tr('no_account'),
           style: TextStyle(color: Colors.white.withOpacity(0.5), fontSize: 14),
         ),
         GestureDetector(
@@ -392,9 +441,9 @@ class _LoginScreenState extends State<LoginScreen>
               ),
             );
           },
-          child: const Text(
-            'Create Account',
-            style: TextStyle(
+          child: Text(
+            lang.tr('create_account'),
+            style: const TextStyle(
               color: Color(0xFF4CAF50),
               fontSize: 14,
               fontWeight: FontWeight.w700,

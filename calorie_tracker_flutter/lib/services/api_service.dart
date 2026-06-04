@@ -17,7 +17,7 @@ class ApiService extends ChangeNotifier {
   // Python backend (FastAPI + Gemini + pgvector)
   // For Android emulator use: 10.0.2.2:8000
   // For physical device with adb reverse: localhost:8000
-  static const String baseUrl = 'http://127.0.0.1:8000';
+  static const String baseUrl = 'http://192.168.1.77:8000';
   
   late final Dio _dio;
 

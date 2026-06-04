@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 import '../services/api_service.dart';
+import '../services/language_provider.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -93,15 +94,16 @@ class _RegisterScreenState extends State<RegisterScreen>
   }
 
   void _nextStep() {
+    final lang = context.read<LanguageProvider>();
     if (_currentStep == 0) {
       if (_emailController.text.trim().isEmpty ||
           _passwordController.text.isEmpty ||
           _nameController.text.trim().isEmpty) {
-        setState(() => _errorMessage = 'Please fill in all fields');
+        setState(() => _errorMessage = lang.tr('fill_all_fields'));
         return;
       }
       if (_passwordController.text.length < 6) {
-        setState(() => _errorMessage = 'Password must be at least 6 characters');
+        setState(() => _errorMessage = lang.tr('password_min_6'));
         return;
       }
       setState(() {
@@ -170,6 +172,7 @@ class _RegisterScreenState extends State<RegisterScreen>
 
   // ===== STEP 1: Credentials =====
   Widget _buildStep1() {
+    final lang = context.watch<LanguageProvider>();
     return SingleChildScrollView(
       key: const ValueKey('step1'),
       padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 20),
@@ -191,9 +194,9 @@ class _RegisterScreenState extends State<RegisterScreen>
           const SizedBox(height: 30),
 
           // Title
-          const Text(
-            'Create Account',
-            style: TextStyle(
+          Text(
+            lang.tr('create_account'),
+            style: const TextStyle(
               fontSize: 32,
               fontWeight: FontWeight.w800,
               color: Colors.white,
@@ -201,7 +204,7 @@ class _RegisterScreenState extends State<RegisterScreen>
           ).animate().fadeIn(duration: 400.ms),
           const SizedBox(height: 8),
           Text(
-            "Let's get you started on your journey",
+            lang.tr('lets_get_started'),
             style: TextStyle(
               fontSize: 15,
               color: Colors.white.withOpacity(0.5),
@@ -215,20 +218,20 @@ class _RegisterScreenState extends State<RegisterScreen>
           // Fields
           _buildInputField(
             controller: _nameController,
-            label: 'Full Name',
+            label: lang.tr('full_name'),
             icon: Icons.person_outline,
           ).animate().fadeIn(delay: 150.ms).slideX(begin: 0.1),
           const SizedBox(height: 16),
           _buildInputField(
             controller: _emailController,
-            label: 'Email',
+            label: lang.tr('email'),
             icon: Icons.email_outlined,
             keyboardType: TextInputType.emailAddress,
           ).animate().fadeIn(delay: 250.ms).slideX(begin: 0.1),
           const SizedBox(height: 16),
           _buildInputField(
             controller: _passwordController,
-            label: 'Password',
+            label: lang.tr('password'),
             icon: Icons.lock_outline,
             obscure: _obscurePassword,
             suffix: IconButton(
@@ -243,7 +246,7 @@ class _RegisterScreenState extends State<RegisterScreen>
           ).animate().fadeIn(delay: 350.ms).slideX(begin: 0.1),
           const SizedBox(height: 36),
 
-          _buildNextButton('Continue', Icons.arrow_forward_rounded),
+          _buildNextButton(lang.tr('continue_btn'), Icons.arrow_forward_rounded),
         ],
       ),
     );
@@ -251,6 +254,7 @@ class _RegisterScreenState extends State<RegisterScreen>
 
   // ===== STEP 2: Body Metrics =====
   Widget _buildStep2() {
+    final lang = context.watch<LanguageProvider>();
     return SingleChildScrollView(
       key: const ValueKey('step2'),
       padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 20),
@@ -270,9 +274,9 @@ class _RegisterScreenState extends State<RegisterScreen>
           _buildStepIndicator(1),
           const SizedBox(height: 30),
 
-          const Text(
-            'Measure yourself',
-            style: TextStyle(
+          Text(
+            lang.tr('measure_yourself'),
+            style: const TextStyle(
               fontSize: 32,
               fontWeight: FontWeight.w800,
               color: Colors.white,
@@ -280,7 +284,7 @@ class _RegisterScreenState extends State<RegisterScreen>
           ).animate().fadeIn(duration: 400.ms),
           const SizedBox(height: 8),
           Text(
-            "We'll calculate your perfect nutrition plan",
+            lang.tr('nutrition_plan_subtitle'),
             style: TextStyle(
               fontSize: 15,
               color: Colors.white.withOpacity(0.5),
@@ -296,7 +300,7 @@ class _RegisterScreenState extends State<RegisterScreen>
               Expanded(
                 child: _buildInputField(
                   controller: _heightController,
-                  label: 'Height (cm)',
+                  label: lang.tr('height_cm'),
                   icon: Icons.height,
                   keyboardType: TextInputType.number,
                 ),
@@ -305,7 +309,7 @@ class _RegisterScreenState extends State<RegisterScreen>
               Expanded(
                 child: _buildInputField(
                   controller: _weightController,
-                  label: 'Weight (kg)',
+                  label: lang.tr('weight_kg'),
                   icon: Icons.monitor_weight_outlined,
                   keyboardType: TextInputType.number,
                 ),
@@ -315,7 +319,7 @@ class _RegisterScreenState extends State<RegisterScreen>
           const SizedBox(height: 14),
           _buildInputField(
             controller: _ageController,
-            label: 'Age',
+            label: lang.tr('age'),
             icon: Icons.cake_outlined,
             keyboardType: TextInputType.number,
           ).animate().fadeIn(delay: 200.ms),
@@ -323,9 +327,9 @@ class _RegisterScreenState extends State<RegisterScreen>
 
           // Gender
           _buildSelectorRow(
-            'Gender',
+            lang.tr('gender'),
             Icons.wc,
-            {'male': '♂ Male', 'female': '♀ Female'},
+            {'male': lang.tr('male'), 'female': lang.tr('female')},
             _gender,
             (v) => setState(() => _gender = v),
           ).animate().fadeIn(delay: 250.ms),
@@ -333,14 +337,14 @@ class _RegisterScreenState extends State<RegisterScreen>
 
           // Activity Level
           _buildSelectorRow(
-            'Activity',
+            lang.tr('activity'),
             Icons.directions_run,
             {
-              'sedentary': '🪑 Sedentary',
-              'light': '🚶 Light',
-              'moderate': '🏃 Moderate',
-              'active': '🏋️ Active',
-              'very_active': '⚡ Intense',
+              'sedentary': lang.tr('sedentary'),
+              'light': lang.tr('light'),
+              'moderate': lang.tr('moderate'),
+              'active': lang.tr('active'),
+              'very_active': lang.tr('intense'),
             },
             _activityLevel,
             (v) => setState(() => _activityLevel = v),
@@ -349,20 +353,20 @@ class _RegisterScreenState extends State<RegisterScreen>
 
           // Goal Type
           _buildSelectorRow(
-            'Goal',
+            lang.tr('goal'),
             Icons.flag_rounded,
             {
-              'fat_loss': '🔥 Fat Loss',
-              'maintenance': '⚖️ Maintain',
-              'lean_bulk': '📈 Lean Bulk',
-              'muscle_gain': '💪 Muscle',
+              'fat_loss': lang.tr('fat_loss'),
+              'maintenance': lang.tr('maintain'),
+              'lean_bulk': lang.tr('lean_bulk'),
+              'muscle_gain': lang.tr('muscle'),
             },
             _goalType,
             (v) => setState(() => _goalType = v),
           ).animate().fadeIn(delay: 450.ms),
           const SizedBox(height: 32),
 
-          _buildNextButton('Create Account', Icons.rocket_launch_rounded),
+          _buildNextButton(lang.tr('create_account'), Icons.rocket_launch_rounded),
         ],
       ),
     );
@@ -370,6 +374,7 @@ class _RegisterScreenState extends State<RegisterScreen>
 
   // ===== STEP 3: Celebration + Blast Off =====
   Widget _buildCelebration() {
+    final lang = context.watch<LanguageProvider>();
     final goals = _registrationResult?['goals'] as Map<String, dynamic>? ?? {};
     final bmi = goals['bmi']?.toString() ?? '?';
     final calories = goals['daily_calorie_goal']?.toString() ?? '2000';
@@ -442,7 +447,7 @@ class _RegisterScreenState extends State<RegisterScreen>
 
                     // Motivational quote
                     Text(
-                      'You are Awesome',
+                      lang.tr('you_are_awesome'),
                       style: TextStyle(
                         fontSize: 18,
                         color: Colors.white.withOpacity(0.6),
@@ -471,7 +476,7 @@ class _RegisterScreenState extends State<RegisterScreen>
 
                     // "Ready to Jump in!"
                     Text(
-                      'Ready to Jump in!',
+                      lang.tr('ready_to_jump'),
                       style: TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.w700,
@@ -489,7 +494,7 @@ class _RegisterScreenState extends State<RegisterScreen>
 
                     // Tap hint
                     Text(
-                      'Tap anywhere to launch 🚀',
+                      lang.tr('tap_to_launch'),
                       style: TextStyle(
                         fontSize: 13,
                         color: Colors.white.withOpacity(0.3),

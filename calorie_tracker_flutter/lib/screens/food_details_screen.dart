@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 import '../services/api_service.dart';
+import '../services/language_provider.dart';
 import '../models/food_item.dart';
 
 class FoodDetailsScreen extends StatefulWidget {
@@ -42,8 +43,8 @@ class _FoodDetailsScreenState extends State<FoodDetailsScreen> {
   Future<void> _logToMeal() async {
     if (_selectedMeal == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please select a meal first'),
+        SnackBar(
+          content: Text(context.read<LanguageProvider>().tr('select_meal_first')),
           backgroundColor: Colors.orange,
         ),
       );
@@ -80,8 +81,8 @@ class _FoodDetailsScreenState extends State<FoodDetailsScreen> {
       debugPrint('Error logging food: $e');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Failed to log food'),
+          SnackBar(
+            content: Text(context.read<LanguageProvider>().tr('failed_log_food')),
             backgroundColor: Colors.red,
           ),
         );
@@ -97,19 +98,19 @@ class _FoodDetailsScreenState extends State<FoodDetailsScreen> {
       builder: (context) => AlertDialog(
         backgroundColor: const Color(0xFF1E1E1E),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('Delete Food?', style: TextStyle(color: Colors.white)),
+        title: Text(context.read<LanguageProvider>().tr('delete_food_title'), style: const TextStyle(color: Colors.white)),
         content: Text(
-          'Are you sure you want to delete "${_foodItem?.displayName}"?',
+          '${context.read<LanguageProvider>().tr('delete_food_confirm')} "${_foodItem?.displayName}"?',
           style: const TextStyle(color: Colors.white70),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel', style: TextStyle(color: Colors.grey)),
+            child: Text(context.read<LanguageProvider>().tr('cancel'), style: const TextStyle(color: Colors.grey)),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete', style: TextStyle(color: Colors.red)),
+            child: Text(context.read<LanguageProvider>().tr('delete'), style: const TextStyle(color: Colors.red)),
           ),
         ],
       ),
@@ -121,9 +122,9 @@ class _FoodDetailsScreenState extends State<FoodDetailsScreen> {
         await api.deleteFoodItem(widget.foodId);
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Food deleted'),
-              backgroundColor: Color(0xFF4CAF50),
+            SnackBar(
+              content: Text(context.read<LanguageProvider>().tr('food_deleted')),
+              backgroundColor: const Color(0xFF4CAF50),
             ),
           );
           Navigator.pop(context, true);
@@ -132,8 +133,8 @@ class _FoodDetailsScreenState extends State<FoodDetailsScreen> {
         debugPrint('Error deleting food: $e');
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Failed to delete food'),
+            SnackBar(
+              content: Text(context.read<LanguageProvider>().tr('failed_delete')),
               backgroundColor: Colors.red,
             ),
           );
@@ -207,14 +208,16 @@ class _FoodDetailsScreenState extends State<FoodDetailsScreen> {
           backgroundColor: Colors.transparent,
           elevation: 0,
         ),
-        body: const Center(
+        body: Center(
           child: Text(
-            'Food not found',
-            style: TextStyle(color: Colors.white, fontSize: 18),
+            context.read<LanguageProvider>().tr('food_not_found'),
+            style: const TextStyle(color: Colors.white, fontSize: 18),
           ),
         ),
       );
     }
+
+    final lang = context.watch<LanguageProvider>();
 
     return Scaffold(
       backgroundColor: const Color(0xFF0A0A0A),
@@ -345,9 +348,9 @@ class _FoodDetailsScreenState extends State<FoodDetailsScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          '📊 Nutrition Facts',
-                          style: TextStyle(
+                        Text(
+                          lang.tr('nutrition_facts'),
+                          style: const TextStyle(
                             color: Colors.white,
                             fontSize: 20,
                             fontWeight: FontWeight.bold,
@@ -361,12 +364,12 @@ class _FoodDetailsScreenState extends State<FoodDetailsScreen> {
                               .entries
                               .map((entry) => _buildNutritionRow(entry.value, entry.key))
                         else
-                          const Center(
+                          Center(
                             child: Padding(
-                              padding: EdgeInsets.all(20),
+                              padding: const EdgeInsets.all(20),
                               child: Text(
-                                'No nutrition data available',
-                                style: TextStyle(color: Colors.grey),
+                                lang.tr('no_nutrition_data'),
+                                style: const TextStyle(color: Colors.grey),
                               ),
                             ),
                           ),
@@ -387,9 +390,9 @@ class _FoodDetailsScreenState extends State<FoodDetailsScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          '🍴 Servings',
-                          style: TextStyle(
+                        Text(
+                          lang.tr('servings'),
+                          style: const TextStyle(
                             color: Colors.white,
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
@@ -440,9 +443,9 @@ class _FoodDetailsScreenState extends State<FoodDetailsScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          '⏰ Add to Meal',
-                          style: TextStyle(
+                        Text(
+                          lang.tr('add_to_meal'),
+                          style: const TextStyle(
                             color: Colors.white,
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
@@ -452,10 +455,10 @@ class _FoodDetailsScreenState extends State<FoodDetailsScreen> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceAround,
                           children: [
-                            _buildMealButton('breakfast', '🌅'),
-                            _buildMealButton('lunch', '☀️'),
-                            _buildMealButton('dinner', '🌙'),
-                            _buildMealButton('snacks', '🍿'),
+                            _buildMealButton('breakfast', '🌅', lang.tr('breakfast')),
+                            _buildMealButton('lunch', '☀️', lang.tr('lunch')),
+                            _buildMealButton('dinner', '🌙', lang.tr('dinner')),
+                            _buildMealButton('snacks', '🍿', lang.tr('snacks')),
                           ],
                         ),
                       ],
@@ -487,9 +490,9 @@ class _FoodDetailsScreenState extends State<FoodDetailsScreen> {
                                 strokeWidth: 2,
                               ),
                             )
-                          : const Text(
-                              '✅ Log Food',
-                              style: TextStyle(
+                          : Text(
+                              lang.tr('log_food'),
+                              style: const TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.bold,
                               ),
@@ -551,9 +554,9 @@ class _FoodDetailsScreenState extends State<FoodDetailsScreen> {
     ).animate().fadeIn(delay: (200 + index * 50).ms);
   }
 
-  Widget _buildMealButton(String meal, String emoji) {
+  Widget _buildMealButton(String meal, String emoji, String label) {
     final isSelected = _selectedMeal == meal;
-    
+
     return GestureDetector(
       onTap: () => setState(() => _selectedMeal = meal),
       child: AnimatedContainer(
@@ -574,7 +577,7 @@ class _FoodDetailsScreenState extends State<FoodDetailsScreen> {
             Text(emoji, style: const TextStyle(fontSize: 24)),
             const SizedBox(height: 4),
             Text(
-              meal[0].toUpperCase() + meal.substring(1),
+              label,
               style: TextStyle(
                 color: isSelected ? Colors.white : Colors.grey,
                 fontSize: 12,

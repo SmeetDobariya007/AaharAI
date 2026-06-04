@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 import '../services/api_service.dart';
+import '../services/language_provider.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -79,6 +80,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget build(BuildContext context) {
     return Consumer<ApiService>(
       builder: (context, api, _) {
+        final lang = context.watch<LanguageProvider>();
         final p = api.userProfile;
         if (p == null) {
           return const Scaffold(
@@ -101,14 +103,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   children: [
                     _buildHeader(p),
                     const SizedBox(height: 24),
-                    _buildBMICard(p),
+                    _buildBMICard(p, lang),
                     const SizedBox(height: 16),
-                    _buildMacroGoals(p),
+                    _buildMacroGoals(p, lang),
                     const SizedBox(height: 16),
-                    if (_isEditing) _buildEditForm(),
-                    if (!_isEditing) _buildBodyMetrics(p),
+                    if (_isEditing) _buildEditForm(lang),
+                    if (!_isEditing) _buildBodyMetrics(p, lang),
                     const SizedBox(height: 24),
-                    _buildActions(),
+                    _buildActions(lang),
                   ],
                 ),
               ),
@@ -181,9 +183,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     ).animate().fadeIn(duration: 400.ms);
   }
 
-  Widget _buildBMICard(Map<String, dynamic> p) {
+  Widget _buildBMICard(Map<String, dynamic> p, LanguageProvider lang) {
     final bmi = p['bmi'] != null ? double.tryParse(p['bmi'].toString()) : null;
-    final bmiClass = p['bmi_classification'] ?? _getBMIClass(bmi);
+    final bmiClass = p['bmi_classification'] ?? _getBMIClass(bmi, lang);
 
     Color bmiColor;
     if (bmi == null) {
@@ -214,7 +216,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       child: Column(
         children: [
           Text(
-            'Body Mass Index',
+            lang.tr('body_mass_index'),
             style: TextStyle(
               fontSize: 13,
               color: Colors.white.withOpacity(0.5),
@@ -251,12 +253,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
             Icon(Icons.analytics_outlined, color: Colors.white.withOpacity(0.3), size: 40),
             const SizedBox(height: 8),
             Text(
-              'Not calculated yet',
+              lang.tr('not_calculated'),
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white.withOpacity(0.6)),
             ),
             const SizedBox(height: 4),
             Text(
-              'Tap ✏️ to add your age & metrics',
+              lang.tr('add_metrics'),
               style: TextStyle(fontSize: 13, color: Colors.white.withOpacity(0.35)),
             ),
           ],
@@ -315,13 +317,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _buildMacroGoals(Map<String, dynamic> p) {
+  Widget _buildMacroGoals(Map<String, dynamic> p, LanguageProvider lang) {
     final goalLabel = {
-      'fat_loss': '🔥 Fat Loss',
-      'maintenance': '⚖️ Maintenance',
-      'lean_bulk': '📈 Lean Bulk',
-      'muscle_gain': '💪 Muscle Gain',
-    }[p['goal_type']] ?? '⚖️ Maintenance';
+      'fat_loss': '🔥 ${lang.tr('goal_fat_loss')}',
+      'maintenance': '⚖️ ${lang.tr('goal_maintenance')}',
+      'lean_bulk': '📈 ${lang.tr('goal_lean_bulk')}',
+      'muscle_gain': '💪 ${lang.tr('goal_muscle_gain')}',
+    }[p['goal_type']] ?? '⚖️ ${lang.tr('goal_maintenance')}';
 
     return Container(
       padding: const EdgeInsets.all(20),
@@ -342,7 +344,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'Daily Targets',
+                lang.tr('daily_targets'),
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
@@ -376,7 +378,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                 ),
                 Text(
-                  'calories / day',
+                  lang.tr('calories_per_day'),
                   style: TextStyle(
                     fontSize: 13,
                     color: Colors.white.withOpacity(0.4),
@@ -390,9 +392,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
-              _buildMacro('Protein', '${p['protein_goal_g'] ?? 50}g', Colors.redAccent),
-              _buildMacro('Carbs', '${p['carb_goal_g'] ?? 250}g', Colors.amber),
-              _buildMacro('Fat', '${p['fat_goal_g'] ?? 70}g', Colors.lightBlue),
+              _buildMacro(lang.tr('protein'), '${p['protein_goal_g'] ?? 50}g', Colors.redAccent),
+              _buildMacro(lang.tr('carbs'), '${p['carb_goal_g'] ?? 250}g', Colors.amber),
+              _buildMacro(lang.tr('fat'), '${p['fat_goal_g'] ?? 70}g', Colors.lightBlue),
             ],
           ),
           if (p['tdee'] != null) ...[
@@ -434,7 +436,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _buildBodyMetrics(Map<String, dynamic> p) {
+  Widget _buildBodyMetrics(Map<String, dynamic> p, LanguageProvider lang) {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -451,7 +453,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Body Metrics',
+            lang.tr('body_metrics'),
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w700,
@@ -459,11 +461,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          _buildMetricRow('📏', 'Height', '${p['height_cm'] ?? '—'} cm'),
-          _buildMetricRow('⚖️', 'Weight', '${p['weight_kg'] ?? '—'} kg'),
-          _buildMetricRow('🎂', 'Age', '${p['age'] ?? '—'}'),
-          _buildMetricRow('👤', 'Gender', (p['gender'] ?? 'male').toString().capitalize()),
-          _buildMetricRow('🏃', 'Activity', _activityLabel(p['activity_level'])),
+          _buildMetricRow('📏', lang.tr('height'), '${p['height_cm'] ?? '—'} cm'),
+          _buildMetricRow('⚖️', lang.tr('weight'), '${p['weight_kg'] ?? '—'} kg'),
+          _buildMetricRow('🎂', lang.tr('age'), '${p['age'] ?? '—'}'),
+          _buildMetricRow('👤', lang.tr('gender'), (p['gender'] ?? 'male').toString().capitalize()),
+          _buildMetricRow('🏃', lang.tr('activity'), _activityLabel(p['activity_level'], lang)),
         ],
       ),
     ).animate().fadeIn(delay: 400.ms, duration: 500.ms).slideY(begin: 0.1);
@@ -497,7 +499,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _buildEditForm() {
+  Widget _buildEditForm(LanguageProvider lang) {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -513,25 +515,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            'Edit Body Metrics',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white),
+          Text(
+            lang.tr('edit_body_metrics'),
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white),
           ),
           const SizedBox(height: 16),
           Row(
             children: [
-              Expanded(child: _buildEditField(_heightController, 'Height (cm)', TextInputType.number)),
+              Expanded(child: _buildEditField(_heightController, lang.tr('height_cm'), TextInputType.number)),
               const SizedBox(width: 12),
-              Expanded(child: _buildEditField(_weightController, 'Weight (kg)', TextInputType.number)),
+              Expanded(child: _buildEditField(_weightController, lang.tr('weight_kg'), TextInputType.number)),
               const SizedBox(width: 12),
-              SizedBox(width: 70, child: _buildEditField(_ageController, 'Age', TextInputType.number)),
+              SizedBox(width: 70, child: _buildEditField(_ageController, lang.tr('age'), TextInputType.number)),
             ],
           ),
           const SizedBox(height: 12),
-          _buildChipSelector('Gender', {'male': '♂ Male', 'female': '♀ Female'},
+          _buildChipSelector(lang.tr('gender'), {'male': '♂ Male', 'female': '♀ Female'},
               _gender, (v) => setState(() => _gender = v)),
           const SizedBox(height: 10),
-          _buildChipSelector('Activity', {
+          _buildChipSelector(lang.tr('activity'), {
             'sedentary': '🪑', 'light': '🚶', 'moderate': '🏃', 'active': '🏋️', 'very_active': '⚡',
           }, _activityLevel, (v) => setState(() => _activityLevel = v)),
           const SizedBox(height: 10),
@@ -549,7 +551,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                   ),
-                  child: const Text('Cancel', style: TextStyle(color: Colors.white54)),
+                  child: Text(lang.tr('cancel'), style: const TextStyle(color: Colors.white54)),
                 ),
               ),
               const SizedBox(width: 12),
@@ -564,8 +566,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   child: _isSaving
                       ? const SizedBox(width: 20, height: 20,
                           child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                      : const Text('Save & Recalculate',
-                          style: TextStyle(fontWeight: FontWeight.w700, color: Colors.white)),
+                      : Text(lang.tr('save_recalculate'),
+                          style: const TextStyle(fontWeight: FontWeight.w700, color: Colors.white)),
                 ),
               ),
             ],
@@ -623,7 +625,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _buildActions() {
+  Widget _buildActions(LanguageProvider lang) {
     return Column(
       children: [
         // Streak placeholder
@@ -642,7 +644,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               const Text('🔥', style: TextStyle(fontSize: 24)),
               const SizedBox(width: 10),
               Text(
-                'Streak: ${Provider.of<ApiService>(context).userProfile?['current_streak'] ?? 0} days',
+                '${lang.tr('streak')}: ${Provider.of<ApiService>(context).userProfile?['current_streak'] ?? 0} ${lang.tr('days')}',
                 style: const TextStyle(color: Colors.white70, fontSize: 15, fontWeight: FontWeight.w600),
               ),
             ],
@@ -663,13 +665,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
               color: Colors.red.withOpacity(0.1),
               border: Border.all(color: Colors.red.withOpacity(0.2)),
             ),
-            child: const Row(
+            child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.logout_rounded, color: Colors.redAccent, size: 20),
-                SizedBox(width: 8),
-                Text('Log Out',
-                    style: TextStyle(color: Colors.redAccent, fontSize: 15, fontWeight: FontWeight.w600)),
+                const Icon(Icons.logout_rounded, color: Colors.redAccent, size: 20),
+                const SizedBox(width: 8),
+                Text(lang.tr('log_out'),
+                    style: const TextStyle(color: Colors.redAccent, fontSize: 15, fontWeight: FontWeight.w600)),
               ],
             ),
           ),
@@ -678,22 +680,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
     ).animate().fadeIn(delay: 500.ms, duration: 400.ms);
   }
 
-  String _getBMIClass(double? bmi) {
-    if (bmi == null) return 'Unknown';
-    if (bmi < 18.5) return 'Underweight';
-    if (bmi < 25) return 'Normal';
-    if (bmi < 30) return 'Overweight';
-    return 'Obese';
+  String _getBMIClass(double? bmi, LanguageProvider lang) {
+    if (bmi == null) return lang.tr('unknown');
+    if (bmi < 18.5) return lang.tr('underweight');
+    if (bmi < 25) return lang.tr('normal');
+    if (bmi < 30) return lang.tr('overweight');
+    return lang.tr('obese');
   }
 
-  String _activityLabel(String? level) {
+  String _activityLabel(String? level, LanguageProvider lang) {
     return {
-      'sedentary': 'Sedentary',
-      'light': 'Light',
-      'moderate': 'Moderate',
-      'active': 'Active',
-      'very_active': 'Very Active',
-    }[level] ?? 'Moderate';
+      'sedentary': lang.tr('activity_sedentary'),
+      'light': lang.tr('activity_light'),
+      'moderate': lang.tr('activity_moderate'),
+      'active': lang.tr('activity_active'),
+      'very_active': lang.tr('activity_very_active'),
+    }[level] ?? lang.tr('activity_moderate');
   }
 }
 

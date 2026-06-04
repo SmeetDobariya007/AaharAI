@@ -4,6 +4,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import '../services/api_service.dart';
+import '../services/language_provider.dart';
 
 class CameraScreen extends StatefulWidget {
   const CameraScreen({super.key});
@@ -48,7 +49,7 @@ class _CameraScreenState extends State<CameraScreen> {
       debugPrint('Error taking photo: $e');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Failed to open camera')),
+          SnackBar(content: Text(context.read<LanguageProvider>().tr('failed_camera'))),
         );
         // Fallback to gallery
         _pickFromGallery();
@@ -103,59 +104,60 @@ class _CameraScreenState extends State<CameraScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final lang = context.watch<LanguageProvider>();
     return Scaffold(
       backgroundColor: const Color(0xFF0D0D0D),
       body: SafeArea(
         child: _isCapturing
-            ? _buildLoadingState()
+            ? _buildLoadingState(lang)
             : _imageBytes != null
-                ? _buildPreview()
-                : _buildEmpty(),
+                ? _buildPreview(lang)
+                : _buildEmpty(lang),
       ),
     );
   }
 
-  Widget _buildLoadingState() {
-    return const Center(
+  Widget _buildLoadingState(LanguageProvider lang) {
+    return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          CircularProgressIndicator(color: Color(0xFF4CAF50)),
-          SizedBox(height: 16),
-          Text('Opening camera...', style: TextStyle(color: Colors.white54)),
+          const CircularProgressIndicator(color: Color(0xFF4CAF50)),
+          const SizedBox(height: 16),
+          Text(lang.tr('opening_camera'), style: const TextStyle(color: Colors.white54)),
         ],
       ),
     );
   }
 
-  Widget _buildEmpty() {
+  Widget _buildEmpty(LanguageProvider lang) {
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(Icons.camera_alt_outlined, color: Colors.white.withOpacity(0.3), size: 60),
           const SizedBox(height: 16),
-          Text('No photo captured', style: TextStyle(color: Colors.white.withOpacity(0.5))),
+          Text(lang.tr('no_photo'), style: TextStyle(color: Colors.white.withOpacity(0.5))),
           const SizedBox(height: 24),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              _buildActionButton('📷 Camera', _takePhoto),
+              _buildActionButton(lang.tr('camera_btn'), _takePhoto),
               const SizedBox(width: 16),
-              _buildActionButton('🖼️ Gallery', _pickFromGallery),
+              _buildActionButton(lang.tr('gallery_btn'), _pickFromGallery),
             ],
           ),
           const SizedBox(height: 16),
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel', style: TextStyle(color: Colors.white38)),
+            child: Text(lang.tr('cancel'), style: const TextStyle(color: Colors.white38)),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildPreview() {
+  Widget _buildPreview(LanguageProvider lang) {
     return Column(
       children: [
         // Top bar
@@ -168,7 +170,7 @@ class _CameraScreenState extends State<CameraScreen> {
                 icon: const Icon(Icons.close, color: Colors.white54),
               ),
               const Spacer(),
-              Text('Preview', style: TextStyle(color: Colors.white.withOpacity(0.6), fontSize: 16)),
+              Text(lang.tr('preview'), style: TextStyle(color: Colors.white.withOpacity(0.6), fontSize: 16)),
               const Spacer(),
               const SizedBox(width: 48),
             ],
@@ -208,12 +210,12 @@ class _CameraScreenState extends State<CameraScreen> {
                       color: Colors.white.withOpacity(0.08),
                       border: Border.all(color: Colors.white.withOpacity(0.15)),
                     ),
-                    child: const Row(
+                    child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.refresh_rounded, color: Colors.white70, size: 22),
-                        SizedBox(width: 8),
-                        Text('Retake', style: TextStyle(color: Colors.white70, fontSize: 16, fontWeight: FontWeight.w600)),
+                        const Icon(Icons.refresh_rounded, color: Colors.white70, size: 22),
+                        const SizedBox(width: 8),
+                        Text(lang.tr('retake'), style: const TextStyle(color: Colors.white70, fontSize: 16, fontWeight: FontWeight.w600)),
                       ],
                     ),
                   ),
@@ -240,12 +242,12 @@ class _CameraScreenState extends State<CameraScreen> {
                         ),
                       ],
                     ),
-                    child: const Row(
+                    child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.document_scanner_rounded, color: Colors.white, size: 22),
-                        SizedBox(width: 8),
-                        Text('Scan', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700)),
+                        const Icon(Icons.document_scanner_rounded, color: Colors.white, size: 22),
+                        const SizedBox(width: 8),
+                        Text(lang.tr('scan'), style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700)),
                       ],
                     ),
                   ),
@@ -261,7 +263,7 @@ class _CameraScreenState extends State<CameraScreen> {
           child: TextButton.icon(
             onPressed: _pickFromGallery,
             icon: const Icon(Icons.photo_library_outlined, color: Colors.white38, size: 18),
-            label: const Text('Pick from gallery', style: TextStyle(color: Colors.white38, fontSize: 13)),
+            label: Text(lang.tr('pick_gallery'), style: const TextStyle(color: Colors.white38, fontSize: 13)),
           ),
         ),
       ],
