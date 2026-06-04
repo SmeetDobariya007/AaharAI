@@ -17,6 +17,17 @@ import redis.asyncio as redis
 from PIL import Image
 import io
 from pgvector.asyncpg import register_vector
+import sys
+
+# Windows console safety: when stdout/stderr are redirected (service, Docker,
+# piped logs) they default to the cp1252 locale codec, which raises
+# UnicodeEncodeError on the ✅/⚠️/❌ emojis used in log prints below and
+# crashes startup. Force UTF-8 so logging never takes down the server.
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
 
 # Load environment variables from .env file
 load_dotenv()
