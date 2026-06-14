@@ -200,7 +200,9 @@ Depth data format: {min_depth_cm, max_depth_cm, avg_depth_cm}
 
 For each item, provide:
 - name: specific food name (e.g., "methi thepla", "chicken biryani", "dal makhani")
-- estimated_weight_grams: estimated TOTAL weight in grams of the visible portion as a NUMBER (e.g., 85, 150, 400). Look at plate size, bowl depth, and number of pieces to estimate.
+- estimated_weight_grams: estimated TOTAL weight in grams of the visible portion as a NUMBER (e.g., 85, 150, 400).
+- estimated_volume_ml: estimated TOTAL food volume in millilitres as a NUMBER. Use a visible size reference for scale (dinner plate ~27cm, katori/bowl ~11cm, tablespoon ~15ml). Reason about bowl DEPTH and food HEIGHT, not just the top-down area.
+- reference_object: the object you used for scale (e.g., "dinner plate ~27cm", "katori ~11cm", "hand")
 - quantity: human-readable amount (e.g., "2 pieces", "1 bowl", "1 plate")
 - confidence: 0-1 score of identification certainty
 - category: food category (Protein, Grain, Vegetable, Fruit, Dairy, Fat, Dessert, Snack)
@@ -220,6 +222,8 @@ Return ONLY valid JSON in this exact format:
     {{
       "name": "food name",
       "estimated_weight_grams": 150,
+      "estimated_volume_ml": 180,
+      "reference_object": "dinner plate ~27cm",
       "quantity": "2 pieces",
       "confidence": 0.92,
       "category": "category",
@@ -445,6 +449,43 @@ async def health_check():
     }
     return health
 
+# Approximate cooked-food densities (grams per millilitre) by category — used to
+# cross-check Gemini's eyeballed grams against a volume-based mass estimate.
+# Coarse priors; refine per-dish later (e.g. from Nutrition5k / MetaFood3D).
+_FOOD_DENSITY_G_PER_ML = {
+    "grain": 0.85,      # rice, biryani, poha
+    "protein": 1.0,     # paneer, dal, meat, egg
+    "vegetable": 0.9,   # sabzi, salad
+    "fruit": 0.9,
+    "dairy": 1.03,      # milk, curd, lassi
+    "fat": 0.92,        # ghee, oil, butter
+    "dessert": 1.1,     # halwa, kheer, sweets
+    "snack": 0.5,       # fried/airy: samosa, pakora, chips
+}
+_DEFAULT_DENSITY = 0.9
+
+def _mass_from_volume(category: str, volume_ml) -> Optional[float]:
+    """Convert an estimated volume (ml) to mass (g) via a category density prior."""
+    try:
+        vol = float(volume_ml)
+    except (TypeError, ValueError):
+        return None
+    if vol <= 0:
+        return None
+    density = _FOOD_DENSITY_G_PER_ML.get((category or "").strip().lower(), _DEFAULT_DENSITY)
+    return vol * density
+
+def _reconcile_portion(gemini_grams: float, volume_mass: Optional[float]):
+    """Ensemble Gemini's direct gram estimate with the volume×density estimate.
+    Averaging two independent estimates is more robust than either alone — unless
+    they disagree wildly, in which case we trust the direct visual estimate.
+    Returns (final_grams, method)."""
+    if volume_mass is None:
+        return round(gemini_grams, 1), "visual_only"
+    if gemini_grams * 0.4 <= volume_mass <= gemini_grams * 2.5:
+        return round((gemini_grams + volume_mass) / 2, 1), "visual+volume_avg"
+    return round(gemini_grams, 1), "visual_only_volume_outlier"
+
 async def _enrich_detected_item(item: dict) -> dict:
     """Match one Gemini-detected item against the food DB and compute
     portion-based nutrition. Pure per-item work, safe to run concurrently."""
@@ -455,6 +496,10 @@ async def _enrich_detected_item(item: dict) -> dict:
             estimated_grams = float(''.join(c for c in estimated_grams if c.isdigit() or c == '.'))
         except Exception:
             estimated_grams = 100
+
+    # Cross-check the visual gram estimate against a volume×density estimate.
+    volume_mass = _mass_from_volume(item.get('category', ''), item.get('estimated_volume_ml'))
+    estimated_grams, portion_method = _reconcile_portion(float(estimated_grams), volume_mass)
 
     # RAG lookup → best DB match → portion-based nutrition math
     similar_foods = await rag_lookup(food_name, limit=3)
@@ -487,6 +532,9 @@ async def _enrich_detected_item(item: dict) -> dict:
     return {
         'name': food_name,
         'estimated_weight_grams': estimated_grams,
+        'estimated_volume_ml': item.get('estimated_volume_ml'),
+        'reference_object': item.get('reference_object'),
+        'portion_method': portion_method,
         'quantity': item.get('quantity', f'{estimated_grams}g'),
         'confidence': item.get('confidence', 0.85),
         'category': item.get('category', 'detected'),
@@ -496,7 +544,7 @@ async def _enrich_detected_item(item: dict) -> dict:
         'gemini_estimate': gemini_nutrition,
     }
 
-@app.post("/analyze-food", response_model=AnalysisResult)
+@app.post("/analyze-food")
 async def analyze_food(
     file: UploadFile = File(...),
     depth_data: Optional[str] = None
