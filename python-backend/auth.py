@@ -15,6 +15,10 @@ import smtplib
 import asyncio
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
+import httpx
+# Google ID-token verification (from the google-auth package)
+from google.oauth2 import id_token as google_id_token
+from google.auth.transport import requests as google_requests
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
@@ -22,6 +26,12 @@ router = APIRouter(prefix="/auth", tags=["Authentication"])
 SECRET_KEY = os.getenv("JWT_SECRET", "calai-secret-key-change-in-production-2025")
 ALGORITHM = "HS256"
 TOKEN_EXPIRE_HOURS = 72
+
+# Google OAuth: comma-separated list of accepted client IDs (web/android/ios).
+# The ID token's `aud` claim must match one of these.
+GOOGLE_OAUTH_CLIENT_IDS = [
+    c.strip() for c in os.getenv("GOOGLE_OAUTH_CLIENT_IDS", "").split(",") if c.strip()
+]
 
 # ===== Pydantic Models =====
 
@@ -289,6 +299,102 @@ async def login(req: LoginRequest):
 
     token = create_token(user['id'], user['email'])
     return {"token": token, "user_id": user['id']}
+
+# ===== Social Login (Google) =====
+
+class ProviderTokenRequest(BaseModel):
+    id_token: Optional[str] = None      # native Android/iOS google_sign_in
+    access_token: Optional[str] = None  # web google_sign_in (no id_token)
+
+async def _find_or_create_social_user(conn, provider: str, sub: str,
+                                      email: str, name: Optional[str],
+                                      avatar: Optional[str] = None) -> int:
+    """Find a user by (provider, sub); else link by email; else create one."""
+    # 1. Already linked to this provider account
+    row = await conn.fetchrow(
+        "SELECT id FROM Users WHERE auth_provider = $1 AND provider_sub = $2",
+        provider, sub,
+    )
+    if row:
+        return row["id"]
+
+    # 2. Existing email/password account with the same email -> link it
+    row = await conn.fetchrow("SELECT id FROM Users WHERE email = $1", email)
+    if row:
+        await conn.execute(
+            """UPDATE Users SET auth_provider = $1, provider_sub = $2,
+                   email_verified = TRUE, avatar_url = COALESCE(avatar_url, $3)
+               WHERE id = $4""",
+            provider, sub, avatar, row["id"],
+        )
+        return row["id"]
+
+    # 3. Brand-new social user (no password; goals default until onboarding)
+    return await conn.fetchval(
+        """INSERT INTO Users (email, name, auth_provider, provider_sub,
+               email_verified, avatar_url,
+               daily_calorie_goal, protein_goal_g, carb_goal_g, fat_goal_g)
+           VALUES ($1, $2, $3, $4, TRUE, $5, 2000, 50, 250, 70)
+           RETURNING id""",
+        email, name, provider, sub, avatar,
+    )
+
+async def _verify_google_id_token(token: str) -> dict:
+    """Offline-verify a Google ID token (native Android/iOS path)."""
+    try:
+        info = await asyncio.to_thread(
+            google_id_token.verify_oauth2_token, token, google_requests.Request(),
+        )
+    except ValueError:
+        raise HTTPException(status_code=401, detail="Invalid Google token")
+    # We must check the audience ourselves (multiple accepted client IDs)
+    if info.get("aud") not in GOOGLE_OAUTH_CLIENT_IDS:
+        raise HTTPException(status_code=401, detail="Google token audience mismatch")
+    if info.get("iss") not in ("https://accounts.google.com", "accounts.google.com"):
+        raise HTTPException(status_code=401, detail="Invalid token issuer")
+    return info
+
+async def _profile_from_google_access_token(access_token: str) -> dict:
+    """Resolve the verified profile for a Google access token (web path — the
+    google_sign_in web plugin returns an access token, not an ID token)."""
+    async with httpx.AsyncClient(timeout=10) as client:
+        resp = await client.get(
+            "https://www.googleapis.com/oauth2/v3/userinfo",
+            headers={"Authorization": f"Bearer {access_token}"},
+        )
+    if resp.status_code != 200:
+        raise HTTPException(status_code=401, detail="Invalid Google access token")
+    return resp.json()  # sub, email, email_verified, name, picture
+
+@router.post("/google")
+async def google_auth(req: ProviderTokenRequest):
+    """Sign in with Google. Accepts an ID token (native) or access token (web),
+    verifies it with Google, then issues our own app JWT."""
+    if not GOOGLE_OAUTH_CLIENT_IDS:
+        raise HTTPException(status_code=503,
+                            detail="Google sign-in is not configured on the server")
+
+    if req.id_token:
+        info = await _verify_google_id_token(req.id_token)
+    elif req.access_token:
+        info = await _profile_from_google_access_token(req.access_token)
+    else:
+        raise HTTPException(status_code=400, detail="Missing Google token")
+
+    email = info.get("email")
+    sub = info.get("sub")
+    if not email or not sub:
+        raise HTTPException(status_code=401, detail="Google token has no email")
+
+    pool = get_pool()
+    async with pool.acquire() as conn:
+        user_id = await _find_or_create_social_user(
+            conn, "google", sub, email,
+            info.get("name"), info.get("picture"),
+        )
+        await conn.execute("UPDATE Users SET last_login = NOW() WHERE id = $1", user_id)
+
+    return {"token": create_token(user_id, email), "user_id": user_id}
 
 @router.get("/me")
 async def get_profile(user_id: int = Depends(get_current_user)):

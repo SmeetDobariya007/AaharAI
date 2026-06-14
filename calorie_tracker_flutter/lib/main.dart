@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'screens/daily_log_screen.dart';
 import 'screens/food_list_screen.dart';
 import 'screens/camera_screen.dart';
 import 'screens/profile_screen.dart';
 import 'screens/login_screen.dart';
 import 'services/api_service.dart';
+import 'theme/app_theme.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -26,40 +26,7 @@ class CalorieTrackerApp extends StatelessWidget {
     return MaterialApp(
       title: 'Aahar AI',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        brightness: Brightness.dark,
-        colorScheme: const ColorScheme.dark(
-          primary: Color(0xFF4CAF50),
-          secondary: Color(0xFF81C784),
-          surface: Color(0xFF121212),
-        ),
-        textTheme: GoogleFonts.poppinsTextTheme(
-          ThemeData.dark().textTheme,
-        ),
-        appBarTheme: const AppBarTheme(
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          centerTitle: true,
-        ),
-        cardTheme: CardThemeData(
-          color: const Color(0xFF1E1E1E),
-          elevation: 4,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-        ),
-        elevatedButtonTheme: ElevatedButtonThemeData(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFF4CAF50),
-            foregroundColor: Colors.white,
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(25),
-            ),
-          ),
-        ),
-      ),
+      theme: buildAppTheme(),
       home: const AuthGate(),
     );
   }
@@ -111,13 +78,11 @@ class _MainNavigatorState extends State<MainNavigator> {
         height: 56,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          gradient: const LinearGradient(
-            colors: [Color(0xFF4CAF50), Color(0xFF2E7D32)],
-          ),
+          gradient: AppColors.ctaGradient,
           boxShadow: [
             BoxShadow(
-              color: const Color(0xFF4CAF50).withOpacity(0.4),
-              blurRadius: 12,
+              color: AppColors.accent.withOpacity(0.5),
+              blurRadius: 16,
               offset: const Offset(0, 4),
             ),
           ],
@@ -146,9 +111,9 @@ class _MainNavigatorState extends State<MainNavigator> {
         child: BottomNavigationBar(
           currentIndex: _currentIndex,
           onTap: (i) => setState(() => _currentIndex = i),
-          backgroundColor: const Color(0xFF121212),
-          selectedItemColor: Colors.white,
-          unselectedItemColor: Colors.grey.shade600,
+          backgroundColor: AppColors.surface,
+          selectedItemColor: AppColors.textHigh,
+          unselectedItemColor: AppColors.textFaint,
           type: BottomNavigationBarType.fixed,
           selectedFontSize: 11,
           unselectedFontSize: 10,
@@ -166,12 +131,12 @@ class _MainNavigatorState extends State<MainNavigator> {
                     height: 26,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: const Color(0xFF4CAF50).withOpacity(0.3),
+                      color: AppColors.accent.withOpacity(0.3),
                     ),
                     child: Center(
                       child: Text(
                         initial,
-                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF4CAF50)),
+                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.accentLt),
                       ),
                     ),
                   );
@@ -197,12 +162,12 @@ class _PlaceholderScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0D0D0D),
+      backgroundColor: AppColors.bg,
       body: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, color: Colors.white.withOpacity(0.15), size: 64),
+            Icon(icon, color: AppColors.accent.withOpacity(0.18), size: 64),
             const SizedBox(height: 16),
             Text(title, style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),

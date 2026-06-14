@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:dio/dio.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/food_item.dart';
 import '../models/daily_log.dart';
@@ -18,7 +19,14 @@ class ApiService extends ChangeNotifier {
   // For Android emulator use: 10.0.2.2:8000
   // For physical device with adb reverse: localhost:8000
   static const String baseUrl = 'http://127.0.0.1:8000';
-  
+
+  // Google OAuth: your WEB OAuth client ID from Google Cloud Console.
+  // Used as `serverClientId` on Android/iOS so the ID token's audience is
+  // predictable for the backend to verify. On web, the client ID comes from
+  // the <meta name="google-signin-client_id"> tag in web/index.html instead.
+  static const String googleServerClientId =
+      '289405452019-opd85k37oqk4s407mrsqqg54n3qmgqif.apps.googleusercontent.com';
+
   late final Dio _dio;
 
   List<FoodItem> _foodItems = [];
@@ -143,6 +151,44 @@ class ApiService extends ChangeNotifier {
       return data;
     } on DioException catch (e) {
       final message = e.response?.data?['detail'] ?? 'Login failed';
+      throw Exception(message);
+    }
+  }
+
+  /// Sign in with Google: runs the native/web Google flow to get an ID token,
+  /// posts it to the backend (`/auth/google`) which verifies it and returns
+  /// our own app JWT. Reuses the same token plumbing as email/password login.
+  Future<void> loginWithGoogle() async {
+    try {
+      final googleSignIn = GoogleSignIn(
+        scopes: const ['email', 'profile'],
+        // serverClientId is for Android/iOS; on web the client ID is read
+        // from the index.html meta tag, so leave it null there.
+        serverClientId: kIsWeb ? null : googleServerClientId,
+      );
+
+      final account = await googleSignIn.signIn();
+      if (account == null) return; // user cancelled the picker
+
+      final auth = await account.authentication;
+      final idToken = auth.idToken;
+      final accessToken = auth.accessToken;
+      // On web the plugin returns an access token (idToken is usually null);
+      // on Android it returns an ID token. Send whatever we got — the backend
+      // handles both.
+      if (idToken == null && accessToken == null) {
+        throw Exception('Google sign-in did not return a token');
+      }
+
+      final response = await _dio.post('/auth/google', data: {
+        if (idToken != null) 'id_token': idToken,
+        if (accessToken != null) 'access_token': accessToken,
+      });
+      final data = response.data as Map<String, dynamic>;
+      await _saveToken(data['token']);
+      await getProfile();
+    } on DioException catch (e) {
+      final message = e.response?.data?['detail'] ?? 'Google sign-in failed';
       throw Exception(message);
     }
   }

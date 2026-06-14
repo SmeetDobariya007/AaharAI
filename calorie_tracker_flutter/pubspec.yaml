@@ -24,6 +24,9 @@ dependencies:
   # Network
   http: ^1.1.0
   dio: ^5.4.0
+
+  # Auth
+  google_sign_in: ^6.2.1
   
   # Camera & Image
   camera: ^0.10.5+9

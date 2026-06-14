@@ -10,6 +10,7 @@ import base64
 import os
 from dotenv import load_dotenv
 import json
+import asyncio
 import hashlib
 import asyncpg
 from datetime import datetime
@@ -149,9 +150,35 @@ async def generate_embedding(text: str) -> List[float]:
         print(f"Embedding error: {e}")
         return []
 
+# Cached list of known dish names. Injecting these into the Gemini prompt
+# "grounds" identification on foods we actually have nutrition data for — a big
+# accuracy win for Indian dishes, at near-zero cost.
+_grounding_food_list: Optional[str] = None
+
+async def get_grounding_food_list(limit: int = 400) -> str:
+    """Comma-separated known Indian dish names, cached after the first DB read."""
+    global _grounding_food_list
+    if _grounding_food_list is not None:
+        return _grounding_food_list
+    if db_pool is None:
+        return ""
+    try:
+        async with db_pool.acquire() as conn:
+            rows = await conn.fetch(
+                """SELECT DISTINCT display_name FROM FoodItems
+                   WHERE data_source = 'IFCT-IndianDB' AND display_name IS NOT NULL
+                   ORDER BY display_name LIMIT $1""",
+                limit,
+            )
+        _grounding_food_list = ", ".join(r['display_name'] for r in rows if r['display_name'])
+    except Exception as e:
+        print(f"Grounding list error: {e}")
+        _grounding_food_list = ""
+    return _grounding_food_list
+
 async def gemini_analyze_food(image_bytes: bytes, depth_data: Optional[dict] = None) -> dict:
     """Analyze food image using Google Gemini 2.5 Flash (FREE!)"""
-    
+
     depth_instruction = ""
     if depth_data:
         depth_instruction = """
@@ -159,6 +186,16 @@ Use the provided depth data to estimate portion sizes more accurately.
 Depth data format: {min_depth_cm, max_depth_cm, avg_depth_cm}
 """
     
+    grounding = await get_grounding_food_list()
+    grounding_instruction = ""
+    if grounding:
+        grounding_instruction = (
+            "\nKNOWN DISHES — our nutrition database contains these Indian dishes. "
+            "When a detected food clearly matches one, use that EXACT name so we can "
+            "pull accurate nutrition; otherwise use a specific descriptive name:\n"
+            f"{grounding}\n"
+        )
+
     prompt = f"""Analyze this food image carefully and identify ALL food items visible.
 
 For each item, provide:
@@ -175,7 +212,7 @@ For each item, provide:
   - fat: grams
   - fiber: grams
 
-{depth_instruction}
+{depth_instruction}{grounding_instruction}
 
 Return ONLY valid JSON in this exact format:
 {{
@@ -202,15 +239,28 @@ IMPORTANT: estimated_weight_grams must be a NUMBER (integer), not a string.
 Be as accurate as possible with the gram estimate based on visual portion size. No other text."""
 
     try:
-        image = Image.open(io.BytesIO(image_bytes))
-        response = vision_model.generate_content([prompt, image])
+        image = Image.open(io.BytesIO(image_bytes)).convert("RGB")
+        # Downscale large photos before sending to Gemini: lower upload + inference
+        # latency with no meaningful loss for food recognition (long edge ~1024px).
+        image.thumbnail((1024, 1024))
+
+        response = vision_model.generate_content(
+            [prompt, image],
+            generation_config={
+                # Native JSON mode — the model is constrained to emit valid JSON,
+                # so we no longer depend on fragile ```json``` fence stripping.
+                "response_mime_type": "application/json",
+                "temperature": 0.4,
+            },
+        )
         response_text = response.text
-        
+
+        # JSON mode returns clean JSON; strip code fences only as a safety net.
         if "```json" in response_text:
             response_text = response_text.split("```json")[1].split("```")[0].strip()
         elif "```" in response_text:
             response_text = response_text.split("```")[1].split("```")[0].strip()
-            
+
         return json.loads(response_text)
         
     except json.JSONDecodeError as e:
@@ -395,6 +445,57 @@ async def health_check():
     }
     return health
 
+async def _enrich_detected_item(item: dict) -> dict:
+    """Match one Gemini-detected item against the food DB and compute
+    portion-based nutrition. Pure per-item work, safe to run concurrently."""
+    food_name = item.get('name', 'Unknown')
+    estimated_grams = item.get('estimated_weight_grams', 100)
+    if isinstance(estimated_grams, str):
+        try:
+            estimated_grams = float(''.join(c for c in estimated_grams if c.isdigit() or c == '.'))
+        except Exception:
+            estimated_grams = 100
+
+    # RAG lookup → best DB match → portion-based nutrition math
+    similar_foods = await rag_lookup(food_name, limit=3)
+    matched_food = None
+    nutrition_result = None
+    if similar_foods:
+        best_match = similar_foods[0]
+        matched_food = {
+            "id": best_match['id'],
+            "name": best_match['display_name'],
+            "similarity": float(best_match['similarity']),
+            "source": best_match['data_source'],
+        }
+        db_nutrition = await get_nutrition_data(best_match['id'])
+        if db_nutrition:
+            nutrition_result = calculate_portion_nutrition(db_nutrition, estimated_grams)
+
+    # Fallback to Gemini's own estimate if no DB match
+    gemini_nutrition = item.get('estimated_nutrition')
+    if not nutrition_result and gemini_nutrition:
+        nutrition_result = {
+            'nutrients': gemini_nutrition,
+            'source': 'gemini_estimated',
+            'per_amount_g': None,
+            'estimated_grams': estimated_grams,
+            'ratio': None,
+            'per_serving_values': None,
+        }
+
+    return {
+        'name': food_name,
+        'estimated_weight_grams': estimated_grams,
+        'quantity': item.get('quantity', f'{estimated_grams}g'),
+        'confidence': item.get('confidence', 0.85),
+        'category': item.get('category', 'detected'),
+        'notes': item.get('notes', ''),
+        'matched_food': matched_food,
+        'nutrition': nutrition_result,
+        'gemini_estimate': gemini_nutrition,
+    }
+
 @app.post("/analyze-food", response_model=AnalysisResult)
 async def analyze_food(
     file: UploadFile = File(...),
@@ -434,68 +535,13 @@ async def analyze_food(
         # Analyze with Gemini
         gemini_result = await gemini_analyze_food(image_bytes, depth_dict)
         
-        # Enrich each item with RAG + portion-based nutrition calculation
-        enriched_items = []
-        for item in gemini_result.get('items', []):
-            food_name = item.get('name', 'Unknown')
-            estimated_grams = item.get('estimated_weight_grams', 100)
-            
-            # Ensure estimated_grams is a number
-            if isinstance(estimated_grams, str):
-                try:
-                    estimated_grams = float(''.join(c for c in estimated_grams if c.isdigit() or c == '.'))
-                except:
-                    estimated_grams = 100
-            
-            # Step 1: RAG lookup — find matching food in database
-            similar_foods = await rag_lookup(food_name, limit=3)
-            
-            matched_food = None
-            nutrition_result = None
-            
-            if similar_foods:
-                best_match = similar_foods[0]
-                matched_food = {
-                    "id": best_match['id'],
-                    "name": best_match['display_name'],
-                    "similarity": float(best_match['similarity']),
-                    "source": best_match['data_source']
-                }
-                
-                # Step 2: Get per-serving nutrition from database
-                db_nutrition = await get_nutrition_data(best_match['id'])
-                
-                if db_nutrition:
-                    # Step 3: CORE MATH — calculate portion-based nutrition
-                    # nutrition = estimated_grams × (db_value / per_amount_g)
-                    nutrition_result = calculate_portion_nutrition(db_nutrition, estimated_grams)
-                    print(f"   ✅ {food_name}: {estimated_grams}g × DB({db_nutrition['per_amount_g']}g) = {nutrition_result['nutrients'].get('calories', '?')} kcal")
-            
-            # Fallback: Use Gemini's estimated_nutrition if no DB match
-            gemini_nutrition = item.get('estimated_nutrition')
-            if not nutrition_result and gemini_nutrition:
-                nutrition_result = {
-                    'nutrients': gemini_nutrition,
-                    'source': 'gemini_estimated',
-                    'per_amount_g': None,
-                    'estimated_grams': estimated_grams,
-                    'ratio': None,
-                    'per_serving_values': None,
-                }
-                print(f"   ⚠️ {food_name}: Using Gemini estimate (no DB match)")
-            
-            enriched_items.append({
-                'name': food_name,
-                'estimated_weight_grams': estimated_grams,
-                'quantity': item.get('quantity', f'{estimated_grams}g'),
-                'confidence': item.get('confidence', 0.85),
-                'category': item.get('category', 'detected'),
-                'notes': item.get('notes', ''),
-                'matched_food': matched_food,
-                'nutrition': nutrition_result,
-                'gemini_estimate': gemini_nutrition,  # Always include for comparison
-            })
-        
+        # Enrich each detected item concurrently. RAG + nutrition lookups are
+        # independent per item, so a multi-item meal no longer pays N× latency.
+        items = gemini_result.get('items', [])
+        enriched_items = list(await asyncio.gather(
+            *(_enrich_detected_item(it) for it in items)
+        ))
+
         # Build result
         processing_time = (datetime.now() - start_time).total_seconds() * 1000
         result = {

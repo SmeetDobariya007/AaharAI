@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 import '../services/api_service.dart';
+import '../theme/app_theme.dart';
+import '../widgets/auth_widgets.dart';
 
 enum _Step { email, otp, newPassword }
 
@@ -23,6 +25,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   bool _isLoading = false;
   bool _obscurePassword = true;
   bool _obscureConfirm = true;
+  bool _done = false;
   String? _errorMessage;
   String? _resetToken;
 
@@ -91,13 +94,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     try {
       await context.read<ApiService>().resetPassword(_resetToken!, password);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Password updated! Please sign in.'),
-            backgroundColor: Color(0xFF4CAF50),
-          ),
-        );
-        Navigator.of(context).pop();
+        setState(() => _done = true);
+        Future.delayed(const Duration(milliseconds: 1400), () {
+          if (mounted) Navigator.of(context).pop();
+        });
       }
     } catch (e) {
       setState(() => _errorMessage = e.toString().replaceFirst('Exception: ', ''));
@@ -106,321 +106,218 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     }
   }
 
+  int get _stepIndex => _Step.values.indexOf(_step);
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFF0D0D0D), Color(0xFF1A1A2E), Color(0xFF16213E)],
-          ),
-        ),
-        child: SafeArea(
-          child: Column(
-            children: [
-              _buildHeader(),
-              Expanded(
-                child: Center(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.symmetric(horizontal: 32),
-                    child: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 350),
-                      transitionBuilder: (child, animation) => FadeTransition(
-                        opacity: animation,
-                        child: SlideTransition(
-                          position: Tween<Offset>(
-                            begin: const Offset(0.1, 0),
-                            end: Offset.zero,
-                          ).animate(animation),
-                          child: child,
-                        ),
-                      ),
-                      child: _buildStepCard(),
-                    ),
-                  ),
+    if (_done) return AuthBackground(child: _buildSuccess());
+    return AuthBackground(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _buildHeader(),
+            const SizedBox(height: 28),
+            GlassCard(
+              radius: 22,
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 300),
+                child: Column(
+                  key: ValueKey(_step),
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (_errorMessage != null) AuthErrorBox(message: _errorMessage!),
+                    ..._buildStepBody(),
+                  ],
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
   }
 
   Widget _buildHeader() {
-    final titles = ['Reset Password', 'Enter OTP', 'New Password'];
-    final subtitles = [
-      "We'll send a code to your email",
-      'Check your inbox for the 6-digit code',
-      'Choose a new secure password',
+    const titles = ['Reset Password', 'Enter Code', 'New Password'];
+    final subs = [
+      'Enter your email to receive a reset code',
+      'Code sent to ${_emailController.text.trim()}',
+      'Choose a strong new password',
     ];
-    final index = _Step.values.indexOf(_step);
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 8, 16, 0),
-      child: Row(
-        children: [
-          IconButton(
-            icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white70),
-            onPressed: () {
-              if (_step == _Step.otp) {
-                setState(() { _step = _Step.email; _errorMessage = null; });
-              } else if (_step == _Step.newPassword) {
-                setState(() { _step = _Step.otp; _errorMessage = null; });
-              } else {
-                Navigator.of(context).pop();
-              }
-            },
+    return Row(
+      children: [
+        GestureDetector(
+          onTap: () {
+            if (_step == _Step.email) {
+              Navigator.of(context).pop();
+            } else {
+              setState(() {
+                _step = _Step.values[_stepIndex - 1];
+                _errorMessage = null;
+              });
+            }
+          },
+          child: Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: AppColors.accent.withOpacity(0.08),
+              borderRadius: BorderRadius.circular(11),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: const Icon(Icons.arrow_back_rounded,
+                color: AppColors.textHigh, size: 18),
           ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  titles[index],
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 22,
-                    fontWeight: FontWeight.w700,
-                  ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                titles[_stepIndex],
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textHigh,
                 ),
-                Text(
-                  subtitles[index],
-                  style: TextStyle(color: Colors.white.withOpacity(0.45), fontSize: 13),
-                ),
-              ],
+              ),
+              const SizedBox(height: 2),
+              Text(
+                subs[_stepIndex],
+                style: const TextStyle(fontSize: 11, color: AppColors.textDim),
+              ),
+            ],
+          ),
+        ),
+        Row(
+          children: List.generate(3, (i) {
+            return AnimatedContainer(
+              duration: const Duration(milliseconds: 300),
+              margin: const EdgeInsets.only(left: 4),
+              width: i == _stepIndex ? 20 : 6,
+              height: 4,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(2),
+                color: i <= _stepIndex ? AppColors.accent : const Color(0x26506EC8),
+              ),
+            );
+          }),
+        ),
+      ],
+    );
+  }
+
+  List<Widget> _buildStepBody() {
+    switch (_step) {
+      case _Step.email:
+        return [
+          AuthField(
+            controller: _emailController,
+            hint: 'your@email.com',
+            icon: Icons.alternate_email_rounded,
+            keyboardType: TextInputType.emailAddress,
+          ),
+          const SizedBox(height: 20),
+          AuthCtaButton(label: 'Send Code', loading: _isLoading, onTap: _requestOtp),
+        ];
+      case _Step.otp:
+        return [
+          AuthField(
+            controller: _otpController,
+            hint: '000000',
+            icon: Icons.pin_outlined,
+            keyboardType: TextInputType.number,
+            maxLength: 6,
+            textAlign: TextAlign.center,
+            letterSpacing: 6,
+          ),
+          const SizedBox(height: 8),
+          Center(
+            child: GestureDetector(
+              onTap: _isLoading ? null : _requestOtp,
+              child: const Text(
+                'Resend code',
+                style: TextStyle(color: AppColors.accentLt, fontSize: 12),
+              ),
             ),
           ),
-          // Step indicator
-          Row(
-            children: List.generate(3, (i) => Container(
-              margin: const EdgeInsets.only(left: 4),
-              width: i == index ? 20 : 6,
-              height: 6,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(3),
-                color: i == index
-                    ? const Color(0xFF4CAF50)
-                    : Colors.white.withOpacity(0.2),
+          const SizedBox(height: 18),
+          AuthCtaButton(label: 'Verify Code', loading: _isLoading, onTap: _verifyOtp),
+        ];
+      case _Step.newPassword:
+        return [
+          AuthField(
+            controller: _passwordController,
+            hint: 'New password',
+            icon: Icons.lock_outline_rounded,
+            obscure: _obscurePassword,
+            suffix: IconButton(
+              icon: Icon(
+                _obscurePassword
+                    ? Icons.visibility_off_outlined
+                    : Icons.visibility_outlined,
+                color: _obscurePassword ? AppColors.textFaint : AppColors.accentLt,
+                size: 18,
               ),
-            )),
+              onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+            ),
           ),
-        ],
-      ),
-    );
+          const SizedBox(height: 12),
+          AuthField(
+            controller: _confirmController,
+            hint: 'Confirm password',
+            icon: Icons.lock_outline_rounded,
+            obscure: _obscureConfirm,
+            suffix: IconButton(
+              icon: Icon(
+                _obscureConfirm
+                    ? Icons.visibility_off_outlined
+                    : Icons.visibility_outlined,
+                color: _obscureConfirm ? AppColors.textFaint : AppColors.accentLt,
+                size: 18,
+              ),
+              onPressed: () => setState(() => _obscureConfirm = !_obscureConfirm),
+            ),
+          ),
+          const SizedBox(height: 20),
+          AuthCtaButton(label: 'Update Password', loading: _isLoading, onTap: _resetPassword),
+        ];
+    }
   }
 
-  Widget _buildStepCard() {
-    return Container(
-      key: ValueKey(_step),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Colors.white.withOpacity(0.08),
-            Colors.white.withOpacity(0.03),
-          ],
-        ),
-        border: Border.all(color: Colors.white.withOpacity(0.1)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.3),
-            blurRadius: 20,
-            offset: const Offset(0, 10),
-          ),
-        ],
-      ),
-      padding: const EdgeInsets.all(28),
+  Widget _buildSuccess() {
+    return Center(
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          if (_errorMessage != null)
-            Container(
-              padding: const EdgeInsets.all(12),
-              margin: const EdgeInsets.only(bottom: 20),
-              decoration: BoxDecoration(
-                color: Colors.red.withOpacity(0.15),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.red.withOpacity(0.3)),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.error_outline, color: Colors.redAccent, size: 18),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      _errorMessage!,
-                      style: const TextStyle(color: Colors.redAccent, fontSize: 13),
-                    ),
-                  ),
-                ],
-              ),
-            ).animate().shake(hz: 3, duration: 400.ms),
-          if (_step == _Step.email) ..._buildEmailStep(),
-          if (_step == _Step.otp) ..._buildOtpStep(),
-          if (_step == _Step.newPassword) ..._buildNewPasswordStep(),
+          Container(
+            width: 68,
+            height: 68,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: AppColors.accent.withOpacity(0.13),
+              border: Border.all(color: AppColors.accent.withOpacity(0.27)),
+            ),
+            child: const Icon(Icons.check_rounded, color: AppColors.accent, size: 28),
+          ).animate().scaleXY(begin: 0.5, end: 1.0, curve: Curves.elasticOut),
+          const SizedBox(height: 16),
+          const Text(
+            'Password updated!',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textHigh,
+            ),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Redirecting to sign in…',
+            style: TextStyle(fontSize: 13, color: AppColors.textDim),
+          ),
         ],
-      ),
-    ).animate().fadeIn(duration: 400.ms).slideY(begin: 0.1);
-  }
-
-  List<Widget> _buildEmailStep() => [
-    _buildTextField(
-      controller: _emailController,
-      label: 'Email address',
-      icon: Icons.email_outlined,
-      keyboardType: TextInputType.emailAddress,
-    ),
-    const SizedBox(height: 28),
-    _buildActionButton(label: 'Send OTP', onTap: _requestOtp),
-  ];
-
-  List<Widget> _buildOtpStep() => [
-    Text(
-      'Sent to ${_emailController.text.trim()}',
-      style: TextStyle(color: Colors.white.withOpacity(0.5), fontSize: 13),
-      textAlign: TextAlign.center,
-    ),
-    const SizedBox(height: 20),
-    _buildTextField(
-      controller: _otpController,
-      label: '6-digit code',
-      icon: Icons.pin_outlined,
-      keyboardType: TextInputType.number,
-      maxLength: 6,
-    ),
-    const SizedBox(height: 12),
-    GestureDetector(
-      onTap: _isLoading ? null : _requestOtp,
-      child: Text(
-        'Resend code',
-        style: TextStyle(color: const Color(0xFF4CAF50).withOpacity(0.8), fontSize: 13),
-        textAlign: TextAlign.center,
-      ),
-    ),
-    const SizedBox(height: 24),
-    _buildActionButton(label: 'Verify Code', onTap: _verifyOtp),
-  ];
-
-  List<Widget> _buildNewPasswordStep() => [
-    _buildTextField(
-      controller: _passwordController,
-      label: 'New password',
-      icon: Icons.lock_outline,
-      obscure: _obscurePassword,
-      suffix: IconButton(
-        icon: Icon(
-          _obscurePassword ? Icons.visibility_off : Icons.visibility,
-          color: Colors.white38,
-          size: 20,
-        ),
-        onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
-      ),
-    ),
-    const SizedBox(height: 16),
-    _buildTextField(
-      controller: _confirmController,
-      label: 'Confirm password',
-      icon: Icons.lock_outline,
-      obscure: _obscureConfirm,
-      suffix: IconButton(
-        icon: Icon(
-          _obscureConfirm ? Icons.visibility_off : Icons.visibility,
-          color: Colors.white38,
-          size: 20,
-        ),
-        onPressed: () => setState(() => _obscureConfirm = !_obscureConfirm),
-      ),
-    ),
-    const SizedBox(height: 28),
-    _buildActionButton(label: 'Update Password', onTap: _resetPassword),
-  ];
-
-  Widget _buildTextField({
-    required TextEditingController controller,
-    required String label,
-    required IconData icon,
-    TextInputType? keyboardType,
-    bool obscure = false,
-    Widget? suffix,
-    int? maxLength,
-  }) {
-    return TextField(
-      controller: controller,
-      keyboardType: keyboardType,
-      obscureText: obscure,
-      maxLength: maxLength,
-      style: const TextStyle(color: Colors.white, fontSize: 15),
-      decoration: InputDecoration(
-        labelText: label,
-        counterText: '',
-        labelStyle: TextStyle(color: Colors.white.withOpacity(0.4)),
-        prefixIcon: Icon(icon, color: const Color(0xFF4CAF50), size: 20),
-        suffixIcon: suffix,
-        filled: true,
-        fillColor: Colors.white.withOpacity(0.05),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide.none,
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: Colors.white.withOpacity(0.08)),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFF4CAF50), width: 1.5),
-        ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-      ),
-    );
-  }
-
-  Widget _buildActionButton({required String label, required VoidCallback onTap}) {
-    return GestureDetector(
-      onTap: _isLoading ? null : onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 300),
-        height: 56,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(16),
-          gradient: _isLoading
-              ? LinearGradient(
-                  colors: [Colors.grey.withOpacity(0.3), Colors.grey.withOpacity(0.2)])
-              : const LinearGradient(
-                  colors: [Color(0xFF4CAF50), Color(0xFF2E7D32)]),
-          boxShadow: _isLoading
-              ? []
-              : [
-                  BoxShadow(
-                    color: const Color(0xFF4CAF50).withOpacity(0.4),
-                    blurRadius: 15,
-                    offset: const Offset(0, 5),
-                  )
-                ],
-        ),
-        child: Center(
-          child: _isLoading
-              ? const SizedBox(
-                  width: 24,
-                  height: 24,
-                  child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.5),
-                )
-              : Text(
-                  label,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.5,
-                  ),
-                ),
-        ),
       ),
     );
   }
